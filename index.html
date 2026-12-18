@@ -104,7 +104,7 @@ $('signin').onclick = async () => {
 };
 $('out').onclick = () => auth.signOut();
 
-const TABS = [['dash','📊 Dashboard'],['settings','💳 Trial & Payment'],['plans','📦 Plans'],['codes','🔑 Codes'],['banners','🖼️ Banners'],['notify','🔔 Notifications'],['update','⬆️ App Update'],['distributors','🤝 Distributors'],['users','👥 Users']];
+const TABS = [['dash','📊 Dashboard'],['settings','💳 Trial & Payment'],['plans','📦 Plans'],['codes','🔑 Codes'],['banners','🖼️ Banners'],['notify','🔔 Notifications'],['update','⬆️ App Update'],['distributors','🤝 Partners'],['users','👥 Users']];
 let cur = 'dash';
 const DEFAULT_RATES = {super:{own:30, team:5}, master:{own:25, team:5}, distributor:{own:20, team:0}};
 const LEVELS = {super:{name:'Super Distributor', icon:'👑', cls:'g'}, master:{name:'Master Distributor', icon:'⭐', cls:''}, distributor:{name:'Distributor', icon:'🤝', cls:''}};
@@ -205,7 +205,7 @@ const VIEWS = {
       <label>Plan</label><select id="cp">${pl.map((p,i) => `<option value="${i}">${esc(p.name)} (${esc(p.days)} days)</option>`).join('')}<option value="x">Custom days</option></select>
       <div class="row"><div class="grow"><label>Custom days</label><input id="cd" type="number" placeholder="only for Custom"></div><div class="grow"><label>How many codes</label><input id="cn" type="number" value="1" min="1" max="50"></div></div>
       <label>Note (customer name or phone, optional)</label><input id="cnote">
-      <label>Sold through a distributor? (optional)</label><select id="cdist"><option value="">No, sold by me</option>${dists.map(d => `<option value="${esc(d.id)}">${esc(d.name)} · ${esc((LEVELS[d.level]||LEVELS.distributor).name)}</option>`).join('')}</select>
+      <label>Sold through a partner? (optional)</label><select id="cdist"><option value="">No, sold by me</option>${dists.map(d => `<option value="${esc(d.id)}">${esc(d.name)} · ${esc((LEVELS[d.level]||LEVELS.distributor).name)}</option>`).join('')}</select>
       <button class="btn" id="gen">Make codes</button>
       <p class="note">Give one code to one customer after they pay. A code works on one phone only.</p></div>
       <div class="card">${rows || '<p class="note">No codes yet.</p>'}</div>`;
@@ -260,12 +260,12 @@ const VIEWS = {
         ${up} <button class="btn o sm" data-dedit="${esc(d.id)}">Edit</button> <button class="btn r sm" data-ddel="${esc(d.id)}">Remove</button></div>`; };
     const groups = order.map(l => { const list = dists.filter(d => (d.level||'distributor') === l); return list.length ? `<h2 style="font-size:16px">${LEVELS[l].icon} ${LEVELS[l].name}s (${list.length})</h2>` + list.map(card).join('') : ''; }).join('');
     const parents = dists.filter(d => d.level === 'super' || d.level === 'master');
-    return `<h2>Distributors</h2><p class="note">Three levels: Super Distributor → Master Distributor → Distributor. Everyone earns their own % on codes they sell. Masters and Supers also earn their team % on everything sold by the people under them.</p>
+    return `<h2>Partners</h2><p class="note">Three levels: Super Distributor → Master Distributor → Distributor. Everyone earns their own % on codes they sell. Masters and Supers also earn their team % on everything sold by the people under them.</p>
       <div class="card"><b>Default commission for each level</b><p class="note">Filled in automatically when you add or upgrade someone. You can still change any one person's % with Edit.</p>
         ${order.map(l => { const r = (cfg.levelRates||{})[l] || DEFAULT_RATES[l]; return `<div class="row"><div class="grow" style="flex:1.4"><label>${LEVELS[l].icon} ${LEVELS[l].name}</label></div><div class="grow"><label>Own sales %</label><input id="r_${l}_own" type="number" value="${esc(r.own)}"></div>${l !== 'distributor' ? `<div class="grow"><label>Team sales %</label><input id="r_${l}_team" type="number" value="${esc(r.team)}"></div>` : '<div class="grow"></div>'}</div>`; }).join('')}
         <button class="btn sm" id="rsave">Save defaults</button></div>
       <div class="card"><label>Month</label><input id="dmonth" type="month" value="${mk}"></div>
-      ${groups || '<div class="card"><p class="note">No distributors yet.</p></div>'}
+      ${groups || '<div class="card"><p class="note">No partners yet.</p></div>'}
       <div class="card" id="dform"><b id="dtitle">Add a person</b>
         <label>Level</label><select id="dlevel">${order.slice().reverse().map(l => `<option value="${l}">${LEVELS[l].icon} ${LEVELS[l].name}</option>`).join('')}</select>
         <label>Under (optional)</label><select id="dparent"><option value="">Directly under me</option>${parents.map(d => `<option value="${esc(d.id)}" data-lv="${d.level}">${esc(d.name)} (${LEVELS[d.level].name})</option>`).join('')}</select>
