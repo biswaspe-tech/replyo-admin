@@ -104,7 +104,7 @@ $('signin').onclick = async () => {
 };
 $('out').onclick = () => auth.signOut();
 
-const TABS = [['dash','📊 Dashboard'],['settings','💳 Trial & Payment'],['plans','📦 Plans'],['codes','🔑 Codes'],['banners','🖼️ Banners'],['notify','🔔 Notifications'],['update','⬆️ App Update'],['users','👥 Users']];
+const TABS = [['dash','📊 Dashboard'],['settings','💳 Trial & Payment'],['plans','📦 Plans'],['codes','🔑 Codes'],['banners','🖼️ Banners'],['notify','🔔 Notifications'],['update','⬆️ App Update'],['distributors','🤝 Distributors'],['users','👥 Users']];
 let cur = 'dash';
 function nav(){ $('tabs').innerHTML = TABS.map(([k,n]) => `<button data-k="${k}" class="${k===cur?'on':''}">${n}</button>`).join(''); }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { cur = b.dataset.k; render(); } };
@@ -190,17 +190,20 @@ const VIEWS = {
       <button class="btn" id="add">Add plan</button> <button class="btn sm" id="pcancel" style="display:none">Cancel</button></div>`;
   },
   async codes(){
+    const dists = (await db.collection('distributors').get().catch(() => ({docs: []}))).docs.map(d => ({id: d.id, ...d.data()}));
+    const dn = Object.fromEntries(dists.map(d => [d.id, d.name]));
     const snap = await db.collection('licenses').orderBy('createdAt','desc').limit(100).get();
     const now = Date.now();
     const rows = snap.docs.map(d => { const c = d.data(); const until = ms(c.usedAt) + (c.days||0)*864e5;
       const st = c.blocked ? '<span class="chip r">Blocked</span>' : !c.usedBy ? '<span class="chip">Not used</span>' : now < until ? '<span class="chip g">Active till '+fmt(until)+'</span>' : '<span class="chip r">Expired</span>';
-      return `<div class="item row"><div class="grow"><span class="code">${esc(d.id)}</span><br><span class="note">${esc(c.plan)} · ${esc(c.days)} days ${c.note ? '· '+esc(c.note) : ''}</span><br>${st}</div>
+      return `<div class="item row"><div class="grow"><span class="code">${esc(d.id)}</span><br><span class="note">${esc(c.plan)} · ${esc(c.days)} days ${c.note ? '· '+esc(c.note) : ''}${c.distributor ? ' · 🤝 '+esc(dn[c.distributor] || 'Distributor') : ''}</span><br>${st}</div>
         <button class="btn o sm" data-copy="${esc(d.id)}">Copy</button>${c.blocked ? `<button class="btn o sm" data-unblock="${esc(d.id)}">Unblock</button>` : `<button class="btn r sm" data-block="${esc(d.id)}">Block</button>`}</div>`; }).join('');
     const pl = cfg.plans || [];
     return `<h2>Activation Codes</h2><div class="card"><b>Make new codes</b>
       <label>Plan</label><select id="cp">${pl.map((p,i) => `<option value="${i}">${esc(p.name)} (${esc(p.days)} days)</option>`).join('')}<option value="x">Custom days</option></select>
       <div class="row"><div class="grow"><label>Custom days</label><input id="cd" type="number" placeholder="only for Custom"></div><div class="grow"><label>How many codes</label><input id="cn" type="number" value="1" min="1" max="50"></div></div>
       <label>Note (customer name or phone, optional)</label><input id="cnote">
+      <label>Sold through a distributor? (optional)</label><select id="cdist"><option value="">No, sold by me</option>${dists.map(d => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(d.commission)}%)</option>`).join('')}</select>
       <button class="btn" id="gen">Make codes</button>
       <p class="note">Give one code to one customer after they pay. A code works on one phone only.</p></div>
       <div class="card">${rows || '<p class="note">No codes yet.</p>'}</div>`;
@@ -225,6 +228,35 @@ const VIEWS = {
       <label>Download link for the new APK</label><input id="uu" placeholder="https://…" value="${esc(cfg.updateUrl||'')}">
       <label>What's new (short)</label><textarea id="um">${esc(cfg.updateMessage||'')}</textarea>
       <button class="btn" id="usave">Save</button></div>`;
+  },
+  async distributors(){
+    const dists = (await db.collection('distributors').orderBy('createdAt','desc').get()).docs.map(d => ({id: d.id, ...d.data()}));
+    const codes = (await db.collection('licenses').get()).docs.map(d => ({id: d.id, ...d.data()}));
+    const price = c => Number(c.price ?? (cfg.plans||[]).find(p => p.name === c.plan)?.price ?? 0);
+    const mk = window.distMonth || new Date().toISOString().slice(0,7);
+    const inMonth = c => { const t = ms(c.usedAt); return t && new Date(t).toISOString().slice(0,7) === mk; };
+    const cards = dists.map(d => {
+      const mine = codes.filter(c => c.distributor === d.id), sold = mine.filter(c => c.usedBy), month = sold.filter(inMonth);
+      const mSales = month.reduce((a,c) => a + price(c), 0), tSales = sold.reduce((a,c) => a + price(c), 0);
+      const pct = Number(d.commission||0), mCom = Math.round(mSales*pct/100), tCom = Math.round(tSales*pct/100);
+      return `<div class="card"><h4>${esc(d.name)} <span class="chip">${pct}% commission</span></h4>
+        <span class="note">${esc(d.phone||'')}${d.area ? ' · '+esc(d.area) : ''} · since ${fmt(d.createdAt)}</span>
+        <div class="kpis" style="margin:12px 0 0">
+          <div class="kpi"><span>Sold this month</span><b>${month.length}</b></div>
+          <div class="kpi"><span>Sales this month</span><b>₹${mSales.toLocaleString('en-IN')}</b></div>
+          <div class="kpi"><span>Commission this month</span><b style="color:var(--green)">₹${mCom.toLocaleString('en-IN')}</b></div>
+          <div class="kpi"><span>All-time commission</span><b>₹${tCom.toLocaleString('en-IN')}</b></div>
+        </div>
+        <p class="note">${mine.length} codes given · ${sold.length} activated · ${mine.length - sold.length} not used yet</p>
+        <button class="btn o sm" data-dedit="${esc(d.id)}">Edit</button> <button class="btn r sm" data-ddel="${esc(d.id)}">Remove</button></div>`; }).join('');
+    return `<h2>Distributors</h2><p class="note">Give codes through a distributor (choose them on the Codes page). Every time their customer activates or renews, the distributor earns their commission on that plan's price.</p>
+      <div class="card"><label>Month</label><input id="dmonth" type="month" value="${mk}"></div>
+      ${cards || '<div class="card"><p class="note">No distributors yet.</p></div>'}
+      <div class="card" id="dform"><b id="dtitle">Add a distributor</b>
+        <label>Name</label><input id="dname" placeholder="Rahul Das">
+        <div class="row"><div class="grow"><label>Phone / WhatsApp</label><input id="dphone" placeholder="98xxxxxxxx"></div><div class="grow"><label>Commission (%)</label><input id="dpct" type="number" placeholder="25"></div></div>
+        <label>Area (optional)</label><input id="darea" placeholder="Krishnanagar">
+        <button class="btn" id="dsave">Add distributor</button> <button class="btn sm" id="dcancel" style="display:none">Cancel</button></div>`;
   },
   async users(){
     const snap = await db.collection('devices').orderBy('lastSeen','desc').limit(200).get();
@@ -263,10 +295,11 @@ const BIND = {
     $('gen').onclick = async () => {
       const sel = $('cp').value, pl = cfg.plans || [];
       const days = sel === 'x' ? num('cd') : Number(pl[+sel]?.days || 0), plan = sel === 'x' ? 'Custom' : pl[+sel]?.name;
+      const price = sel === 'x' ? 0 : Number(pl[+sel]?.price || 0), distributor = $('cdist').value;
       if (!days) return toast('Choose a plan or enter days');
       const n = Math.min(50, Math.max(1, num('cn'))), batch = db.batch(), made = [];
       for (let i = 0; i < n; i++) { const c = makeCode(); made.push(c);
-        batch.set(db.collection('licenses').doc(c), {plan, days, note: $('cnote').value.trim(), usedBy: null, usedAt: null, blocked: false, createdAt: Date.now()}); }
+        batch.set(db.collection('licenses').doc(c), {plan, days, price, distributor, note: $('cnote').value.trim(), usedBy: null, usedAt: null, blocked: false, createdAt: Date.now()}); }
       await batch.commit(); toast(n + ' code(s) made'); render();
     };
     document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied ' + b.dataset.copy); } catch { toast(b.dataset.copy); } });
@@ -304,6 +337,25 @@ const BIND = {
       toast('Sent ✓'); render(); };
   },
   update(){ $('usave').onclick = () => saveCfg({latestVersion: num('uv'), updateUrl: $('uu').value.trim(), updateMessage: $('um').value.trim()}); },
+  distributors(){
+    $('dmonth').onchange = () => { window.distMonth = $('dmonth').value; render(); };
+    $('dsave').onclick = async () => {
+      const name = $('dname').value.trim(), commission = num('dpct');
+      if (!name) return toast('Enter a name');
+      const data = {name, phone: $('dphone').value.trim(), area: $('darea').value.trim(), commission};
+      if (window.editDist) await db.collection('distributors').doc(window.editDist).update(data);
+      else await db.collection('distributors').add({...data, createdAt: Date.now()});
+      window.editDist = null; toast('Saved ✓'); render(); };
+    $('dcancel').onclick = () => { window.editDist = null; render(); };
+    document.querySelectorAll('[data-dedit]').forEach(b => b.onclick = async () => {
+      const d = (await db.collection('distributors').doc(b.dataset.dedit).get()).data(); window.editDist = b.dataset.dedit;
+      $('dname').value = d.name||''; $('dphone').value = d.phone||''; $('dpct').value = d.commission ?? ''; $('darea').value = d.area||'';
+      $('dtitle').textContent = 'Edit distributor: ' + (d.name||''); $('dsave').textContent = 'Save changes'; $('dcancel').style.display = '';
+      $('dform').scrollIntoView({behavior:'smooth'}); });
+    document.querySelectorAll('[data-ddel]').forEach(b => b.onclick = async () => {
+      if (!confirm('Remove this distributor? Their past sales stay on the codes.')) return;
+      await db.collection('distributors').doc(b.dataset.ddel).delete(); toast('Removed'); render(); });
+  },
   users(){
     document.querySelectorAll('[data-gift]').forEach(b => b.onclick = async () => {
       const days = Number(prompt('How many free days?', '30') || 0); if (!days) return;

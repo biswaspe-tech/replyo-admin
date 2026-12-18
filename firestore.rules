@@ -30,6 +30,11 @@ service cloud.firestore {
         .hasOnly(['lastSeen', 'appVersion', 'business', 'licenseCode']);
     }
 
+    // Distributors: only the owner can see or change them.
+    match /distributors/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // Activation codes. A phone can only claim an unused code, once, stamped with the server's time.
     match /licenses/{code} {
       allow get: if true;
