@@ -25,12 +25,17 @@ service cloud.firestore {
       allow get: if true;
       allow list, delete: if isAdmin();
       allow create: if isAdmin() || request.resource.data.keys()
-        .hasOnly(['firstSeen', 'lastSeen', 'appVersion', 'business', 'model']);
+        .hasOnly(['firstSeen', 'lastSeen', 'appVersion', 'business', 'model', 'city']);
       allow update: if isAdmin() || request.resource.data.diff(resource.data).affectedKeys()
-        .hasOnly(['lastSeen', 'appVersion', 'business', 'licenseCode', 'referredBy']);
+        .hasOnly(['lastSeen', 'appVersion', 'business', 'licenseCode', 'referredBy', 'city']);
     }
 
     // Distributors: only the owner can see or change them.
+    match /partnerStats/{id} {
+      allow get: if true;
+      allow list, write: if isAdmin();
+    }
+
     match /direct/{id} {
       allow read: if true;
       allow write: if isAdmin();

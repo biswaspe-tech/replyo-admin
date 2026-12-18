@@ -35,6 +35,14 @@ textarea{min-height:80px}
 .banner{width:100%;border-radius:12px;display:block;margin:6px 0}
 .modal{position:fixed;inset:0;background:rgba(10,16,40,.45);display:grid;place-items:center;z-index:50;padding:16px}
 .modal .box{background:#fff;border-radius:18px;padding:20px;width:100%;max-width:440px;max-height:90vh;overflow:auto}
+.chart{display:flex;gap:10px;align-items:flex-end;height:190px;padding-top:10px}
+.cbar{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.cpair{flex:1;width:100%;display:flex;gap:4px;align-items:flex-end;justify-content:center}
+.cb{width:40%;max-width:22px;border-radius:6px 6px 2px 2px;min-height:3px}.cb.s,.dot.s{background:#2F5BFF}.cb.i,.dot.i{background:#12A27A}
+.cbar span{font-size:12px;font-weight:700}.cbar small{font-size:10.5px;color:var(--mut);text-align:center;line-height:1.3}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;vertical-align:middle}
+.arow{display:flex;gap:10px;align-items:center;margin:6px 0;font-size:13.5px}.arow span{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fchips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.fchips button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .nrow{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .nrow img{width:88px;height:44px;object-fit:cover;border-radius:8px;flex:none}
 .nic{width:44px;height:44px;border-radius:10px;background:#E8EEFF;display:grid;place-items:center;flex:none}
@@ -171,6 +179,12 @@ const VIEWS = {
         ${k('₹','g','₹'+earned.toLocaleString('en-IN'),'Plan sales (est.)')}
         ${k('🔑','b',unused,'Unused codes')}
       </div>
+      ${chartCard(devs, codes, price)}
+      <div class="grid2">
+        <div class="card"><h4>Customers by area</h4>${areaList(devs)}</div>
+        <div class="card"><h4>Download for Excel</h4><p class="note">Two files you can open in Excel or Google Sheets: all users, and all codes with prices and partners.</p>
+          <div class="row"><button class="btn sm" id="xUsers">⬇ Users</button><button class="btn o sm" id="xCodes">⬇ Codes & sales</button></div></div>
+      </div>
       <div class="card"><h4>Paid conversion <span>${conv}%</span></h4><div class="bar"><div style="width:${conv}%"></div></div>
         <p class="note">${paidC.length} of ${devs.length} phones are on a paid plan right now.</p></div>
       <div class="grid2">
@@ -190,7 +204,11 @@ const VIEWS = {
       <label>Payment link (UPI link, Razorpay/Instamojo payment page, etc.)</label><input id="paymentLink" placeholder="https://… or upi://pay?pa=…" value="${esc(cfg.paymentLink||'')}">
       <label>Where customers send the payment screenshot</label><input id="contact" placeholder="WhatsApp 98xxxxxxxx" value="${esc(cfg.contact||'')}">
       <button class="btn" id="save">Save</button>
-      <p class="note">Apps pick up changes within 30 minutes, or right away when opened.</p></div>`;
+      <p class="note">Apps pick up changes within 30 minutes, or right away when opened.</p></div>
+      <div class="card"><b>Offer when the free trial ends</b><p class="note">If someone's trial ends and they haven't bought a plan, their phone gets this as a notification once, and it also shows on their plan card.</p>
+      <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input id="toOn" type="checkbox" style="width:auto" ${cfg.trialOfferOn ? 'checked' : ''}> Send this offer</label>
+      <label>Offer message</label><textarea id="toText" placeholder="আজ প্ল্যান কিনলে ১০% ছাড়! এখনই Buy Plan চাপুন।">${esc(cfg.trialOfferText||'')}</textarea>
+      <button class="btn" id="toSave">Save offer</button></div>`;
   },
   async plans(){
     const pl = cfg.plans || [];
@@ -271,10 +289,11 @@ const VIEWS = {
           <div class="kpi"><span>All-time commission</span><b>₹${tCom.toLocaleString('en-IN')}</b></div>
         </div>
         <p class="note">Own sales ${pct}%${d.level !== 'distributor' ? ' · team sales '+tp+'%' : ''} · ${mine.length} codes given, ${mine.filter(c => c.usedBy).length} activated</p>
+        <p class="note">${d.deviceCode ? '📱 Linked to Replyo phone <span class="code">'+esc(d.deviceCode)+'</span>, the Partner page shows in their app automatically' : '📱 Not linked to a phone yet. Edit and add their Replyo code (R-…) so they can see their numbers in the app.'}</p>
         ${up} <button class="btn o sm" data-dedit="${esc(d.id)}">Edit</button> <button class="btn r sm" data-ddel="${esc(d.id)}">Remove</button></div>`; };
     const groups = order.map(l => { const list = dists.filter(d => (d.level||'distributor') === l); return list.length ? `<h2 style="font-size:16px">${LEVELS[l].icon} ${LEVELS[l].name}s (${list.length})</h2>` + list.map(card).join('') : ''; }).join('');
     const parents = dists.filter(d => d.level === 'super' || d.level === 'master');
-    return `<h2>Partners</h2><p class="note">Three levels: Super Distributor → Master Distributor → Distributor. Everyone earns their own % on codes they sell. Masters and Supers also earn their team % on everything sold by the people under them.</p>
+    return `<h2>Partners</h2><p class="note">Three levels: Super Distributor → Master Distributor → Distributor. Add each partner's Replyo code (shown in their app under Your Plan) and a Partner page appears in their app by itself; normal customers never see it. Everyone earns their own % on codes they sell. Masters and Supers also earn their team % on everything sold by the people under them.</p>
       <div class="card"><b>Default commission for each level</b><p class="note">Filled in automatically when you add or upgrade someone. You can still change any one person's % with Edit.</p>
         ${order.map(l => { const r = (cfg.levelRates||{})[l] || DEFAULT_RATES[l]; return `<div class="row"><div class="grow" style="flex:1.4"><label>${LEVELS[l].icon} ${LEVELS[l].name}</label></div><div class="grow"><label>Own sales %</label><input id="r_${l}_own" type="number" value="${esc(r.own)}"></div>${l !== 'distributor' ? `<div class="grow"><label>Team sales %</label><input id="r_${l}_team" type="number" value="${esc(r.team)}"></div>` : '<div class="grow"></div>'}</div>`; }).join('')}
         <button class="btn sm" id="rsave">Save defaults</button></div>
@@ -285,6 +304,7 @@ const VIEWS = {
         <label>Under (optional)</label><select id="dparent"><option value="">Directly under me</option>${parents.map(d => `<option value="${esc(d.id)}" data-lv="${d.level}">${esc(d.name)} (${LEVELS[d.level].name})</option>`).join('')}</select>
         <label>Name</label><input id="dname" placeholder="Rahul Das">
         <div class="row"><div class="grow"><label>Phone / WhatsApp</label><input id="dphone" placeholder="98xxxxxxxx"></div><div class="grow"><label>Area (optional)</label><input id="darea" placeholder="Krishnanagar"></div></div>
+        <label>Their Replyo code (from their app, R-…)</label><input id="ddev" placeholder="R-AB12CD">
         <div class="row"><div class="grow"><label>Own sales commission (%)</label><input id="dpct" type="number" placeholder="25"></div><div class="grow" id="dtwrap"><label>Team sales commission (%)</label><input id="dtpct" type="number" placeholder="5"></div></div>
         <button class="btn" id="dsave">Add</button> <button class="btn sm" id="dcancel" style="display:none">Cancel</button></div>`;
   },
@@ -302,10 +322,15 @@ const VIEWS = {
           <span class="note">Invited by ${inv ? '<b>'+esc(inv.business||'Unknown')+'</b>' : 'a phone not found'}</span></div>
           <button class="btn sm" data-reward="${esc(d.id)}" data-inv="${inv ? esc(inv.id) : ''}">Give both +${esc(rd)} days</button></div>`; }).join('')
         : '<p class="note">No rewards waiting. When someone activates a plan with a friend\'s code, it shows here.</p>'}</div>`;
-    return `<h2>Users</h2>${refCard}<div class="card">${devs.map(u => { const t = now < (u.firstSeen||0)+trial;
-      return `<div class="item row"><div class="grow"><b>${esc(u.name || u.business || 'Unknown business')}</b> <span class="note">${esc(u.model||'')}</span><br>
+    const stOf = u => u.blocked ? 'blocked' : u.licenseCode ? 'paid' : (now < (u.firstSeen||0)+trial ? 'trial' : 'ended');
+    const cnt = k => devs.filter(u => stOf(u) === k).length;
+    const search = `<div class="card"><input id="usearch" placeholder="🔍 Search name, phone, email, area or code (R-…)">
+      <div class="fchips"><button class="btn o sm on" data-f="">All (${devs.length})</button><button class="btn o sm" data-f="trial">On trial (${cnt('trial')})</button><button class="btn o sm" data-f="paid">Paid (${cnt('paid')})</button><button class="btn o sm" data-f="ended">Trial ended (${cnt('ended')})</button><button class="btn o sm" data-f="blocked">Blocked (${cnt('blocked')})</button></div></div>`;
+    return `<h2>Users</h2>${search}${refCard}<div class="card">${devs.map(u => { const t = now < (u.firstSeen||0)+trial;
+      const hay = [u.name, u.business, u.email, u.phone, u.city, u.model, u.licenseCode, refOf(u.id), u.note].filter(Boolean).join(' ').toLowerCase();
+      return `<div class="item row" data-st="${stOf(u)}" data-hay="${esc(hay)}"><div class="grow"><b>${esc(u.name || u.business || 'Unknown business')}</b> <span class="note">${esc(u.model||'')}</span><br>
         ${u.name && u.business && u.name !== u.business ? '<span class="note">App name: '+esc(u.business)+'</span><br>' : ''}
-        ${u.email || u.phone ? '<span class="note">'+[u.email, u.phone].filter(Boolean).map(esc).join(' · ')+'</span><br>' : ''}
+        ${u.email || u.phone || u.city ? '<span class="note">'+[u.email, u.phone, u.city ? '📍 '+u.city : ''].filter(Boolean).map(esc).join(' · ')+'</span><br>' : ''}
         ${u.note ? '<span class="note">📝 '+esc(u.note)+'</span><br>' : ''}
         <span class="note">Installed ${fmt(u.firstSeen)} · last seen ${fmt(u.lastSeen)} · v${esc(u.appVersion||'?')} · code ${refOf(u.id)}</span><br>
         ${u.licenseCode ? '<span class="chip g">Code '+esc(u.licenseCode)+'</span>' : t ? '<span class="chip">On trial</span>' : '<span class="chip r">Trial ended</span>'}
@@ -316,13 +341,84 @@ const VIEWS = {
   }
 };
 
+
+// ---------- dashboard helpers ----------
+const monthKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); };
+const lastMonths = n => { const out = [], d = new Date(); d.setDate(1); for (let i = n-1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth()-i, 1); out.push(monthKey(x)); } return out; };
+const mLabel = k => new Date(k + '-01').toLocaleDateString('en-IN', {month:'short'});
+function chartCard(devs, codes, price){
+  const ms6 = lastMonths(6);
+  const sales = ms6.map(m => codes.filter(c => c.usedBy && c.plan !== 'Gift' && ms(c.usedAt) && monthKey(ms(c.usedAt)) === m).reduce((a,c) => a + Number(c.price ?? price(c.plan) ?? 0), 0));
+  const inst = ms6.map(m => devs.filter(d => d.firstSeen && monthKey(d.firstSeen) === m).length);
+  const ms_ = Math.max(1, ...sales), mi = Math.max(1, ...inst);
+  const bars = ms6.map((m,i) => `<div class="cbar"><div class="cpair">
+      <div class="cb s" style="height:${Math.round(sales[i]/ms_*100)}%" title="₹${sales[i]}"></div>
+      <div class="cb i" style="height:${Math.round(inst[i]/mi*100)}%" title="${inst[i]} installs"></div></div>
+      <span>${mLabel(m)}</span><small>₹${sales[i].toLocaleString('en-IN')}<br>${inst[i]} new</small></div>`).join('');
+  return `<div class="card"><h4>Last 6 months <span class="note"><i class="dot s"></i> Sales ₹ &nbsp; <i class="dot i"></i> New installs</span></h4><div class="chart">${bars}</div></div>`;
+}
+function areaList(devs){
+  const m = {}; devs.forEach(d => { const a = (d.city || '').trim() || 'Not given yet'; m[a] = (m[a]||0) + 1; });
+  const rows = Object.entries(m).sort((a,b) => b[1]-a[1]).slice(0, 12), max = Math.max(1, ...rows.map(r => r[1]));
+  return rows.map(([a,n]) => `<div class="arow"><span>${esc(a)}</span><div class="bar" style="flex:1"><div style="width:${Math.round(n/max*100)}%"></div></div><b>${n}</b></div>`).join('') || '<p class="note">No phones yet.</p>';
+}
+function downloadCsv(name, rows){
+  const q = v => '"' + String(v ?? '').replace(/"/g,'""').replace(/\n/g,' ') + '"';
+  const csv = '\ufeff' + rows.map(r => r.map(q).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = name; a.click();
+}
+const dstr = t => t ? new Date(t).toLocaleString('en-IN') : '';
+
+// Partners see their own numbers in the Replyo app. Each partner's summary is written to partnerStats/{partner id}.
+async function publishPartnerStats(){
+  try {
+    const dists = (await db.collection('distributors').get()).docs.map(d => ({id: d.id, ...d.data()}));
+    if (!dists.length) return;
+    const codes = (await db.collection('licenses').get()).docs.map(d => ({id: d.id, ...d.data()}));
+    const price = c => Number(c.price ?? (cfg.plans||[]).find(p => p.name === c.plan)?.price ?? 0);
+    const team = id => { const out = []; const walk = pid => dists.filter(x => x.parent === pid).forEach(x => { out.push(x.id); walk(x.id); }); walk(id); return out; };
+    const ms6 = lastMonths(6), batch = db.batch();
+    dists.forEach(d => {
+      const tm = team(d.id), mine = codes.filter(c => c.distributor === d.id), teamC = codes.filter(c => tm.includes(c.distributor) && c.usedBy);
+      const pct = Number(d.commission||0), tp = Number(d.teamCommission||0);
+      const months = ms6.map(m => { const o = mine.filter(c => c.usedBy && monthKey(ms(c.usedAt)) === m), t = teamC.filter(c => monthKey(ms(c.usedAt)) === m);
+        const os = o.reduce((a,c) => a + price(c), 0), ts = t.reduce((a,c) => a + price(c), 0);
+        return {m, own: o.length, ownSales: os, team: t.length, teamSales: ts, commission: Math.round(os*pct/100 + ts*tp/100)}; });
+      const allOwn = mine.filter(c => c.usedBy).reduce((a,c) => a + price(c), 0), allTeam = teamC.reduce((a,c) => a + price(c), 0);
+      batch.set(db.collection('partnerStats').doc(d.id), {name: d.name||'', level: d.level||'distributor', commission: pct, teamCommission: tp,
+        teamSize: tm.length, given: mine.length, activated: mine.filter(c => c.usedBy).length,
+        totalCommission: Math.round(allOwn*pct/100 + allTeam*tp/100), months,
+        unused: mine.filter(c => !c.usedBy && !c.blocked).slice(0, 60).map(c => ({code: c.id, plan: c.plan||'', days: c.days||0})),
+        updatedAt: Date.now()});
+    });
+    await batch.commit();
+  } catch (e) { console.log('partner stats', e); }
+}
+
 // ---------------- actions ----------------
 const num = id => Number($(id).value || 0);
 function makeCode(){ const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = 'RPL-'; for (let i = 0; i < 8; i++) { if (i === 4) s += '-'; s += a[Math.floor(Math.random()*a.length)]; } return s; }
 
 const BIND = {
-  dash(){ document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { cur = b.dataset.go; render(); scrollTo(0,0); }); },
-  settings(){ $('save').onclick = () => saveCfg({trialDays: num('trialDays'), paymentLink: $('paymentLink').value.trim(), contact: $('contact').value.trim()}); },
+  dash(){
+    document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { cur = b.dataset.go; render(); scrollTo(0,0); });
+    $('xUsers').onclick = async () => {
+      const devs = (await db.collection('devices').get()).docs.map(d => ({id: d.id, ...d.data()}));
+      downloadCsv('Replyo users ' + new Date().toISOString().slice(0,10) + '.csv', [['Name','App business name','Email','Phone','Area','Phone model','Installed','Last seen','App version','Code','Extra free days','Invited by','Blocked','Note','Referral code']]
+        .concat(devs.map(d => [d.name||'', d.business||'', d.email||'', d.phone||'', d.city||'', d.model||'', dstr(d.firstSeen), dstr(d.lastSeen), d.appVersion||'', d.licenseCode||'', d.extraDays||0, d.referredBy||'', d.blocked ? 'Yes' : '', d.note||'', 'R-' + d.id.slice(-6).toUpperCase()])));
+    };
+    $('xCodes').onclick = async () => {
+      const codes = (await db.collection('licenses').get()).docs.map(d => ({id: d.id, ...d.data()}));
+      const dists = Object.fromEntries((await db.collection('distributors').get()).docs.map(d => [d.id, d.data().name]));
+      const devs = Object.fromEntries((await db.collection('devices').get()).docs.map(d => [d.id, d.data()]));
+      const price = c => Number(c.price ?? (cfg.plans||[]).find(p => p.name === c.plan)?.price ?? 0);
+      downloadCsv('Replyo codes ' + new Date().toISOString().slice(0,10) + '.csv', [['Code','Plan','Days','Price ₹','Partner','Note','Made on','Used on','Used by','Blocked']]
+        .concat(codes.map(c => [c.id, c.plan||'', c.days||0, price(c), dists[c.distributor]||'', c.note||'', dstr(c.createdAt), dstr(ms(c.usedAt)), c.usedBy ? (devs[c.usedBy]?.name || devs[c.usedBy]?.business || c.usedBy) : '', c.blocked ? 'Yes' : ''])));
+    };
+    publishPartnerStats();
+  },
+  settings(){ $('save').onclick = () => saveCfg({trialDays: num('trialDays'), paymentLink: $('paymentLink').value.trim(), contact: $('contact').value.trim()});
+    $('toSave').onclick = () => saveCfg({trialOfferOn: $('toOn').checked, trialOfferText: $('toText').value.trim()}); },
   plans(){
     $('add').onclick = async () => { const name = $('pn').value.trim(), price = num('pp'), days = num('pd');
       if (!name || !days) return toast('Enter a name and days');
@@ -347,7 +443,7 @@ const BIND = {
       const n = Math.min(50, Math.max(1, num('cn'))), batch = db.batch(), made = [];
       for (let i = 0; i < n; i++) { const c = makeCode(); made.push(c);
         batch.set(db.collection('licenses').doc(c), {plan, days, price, distributor, note: $('cnote').value.trim(), usedBy: null, usedAt: null, blocked: false, createdAt: Date.now()}); }
-      await batch.commit(); toast(n + ' code(s) made'); render();
+      await batch.commit(); toast(n + ' code(s) made'); render(); publishPartnerStats();
     };
     document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied ' + b.dataset.copy); } catch { toast(b.dataset.copy); } });
     document.querySelectorAll('[data-block]').forEach(b => b.onclick = async () => { await db.collection('licenses').doc(b.dataset.block).update({blocked: true}); toast('Blocked'); render(); });
@@ -392,6 +488,7 @@ const BIND = {
   },
   update(){ $('usave').onclick = () => saveCfg({latestVersion: num('uv'), updateUrl: $('uu').value.trim(), updateMessage: $('um').value.trim(), forceUpdate: $('uf').checked}); },
   distributors(){
+    publishPartnerStats();
     const sync = () => { const lv = $('dlevel').value, rank = {distributor:0, master:1, super:2};
       $('dtwrap').style.display = lv === 'distributor' ? 'none' : '';
       [...$('dparent').options].forEach(o => { if (o.value) o.hidden = rank[o.dataset.lv] <= rank[lv]; });
@@ -406,8 +503,23 @@ const BIND = {
       const level = $('dlevel').value;
       const data = {name, level, parent: $('dparent').value, phone: $('dphone').value.trim(), area: $('darea').value.trim(),
         commission: num('dpct'), teamCommission: level === 'distributor' ? 0 : num('dtpct')};
-      if (window.editDist) await db.collection('distributors').doc(window.editDist).update(data);
-      else await db.collection('distributors').add({...data, createdAt: Date.now()});
+      // Link to their phone: Replyo code R-XXXXXX = last 6 letters of the phone id.
+      let rc = $('ddev').value.trim().toUpperCase().replace(/\s/g,''); if (rc && !rc.startsWith('R-')) rc = 'R-' + rc;
+      let devId = '';
+      if (rc) {
+        const devs = (await db.collection('devices').get()).docs.filter(x => ('R-' + x.id.slice(-6).toUpperCase()) === rc);
+        if (!devs.length) return toast('No Replyo phone found with code ' + rc);
+        devId = devs[0].id;
+      }
+      data.deviceCode = rc; data.device = devId;
+      let pid = window.editDist;
+      if (pid) {
+        const old = (await db.collection('distributors').doc(pid).get()).data() || {};
+        if (old.device && old.device !== devId) await db.collection('devices').doc(old.device).update({partnerId: ''}).catch(() => {});
+        await db.collection('distributors').doc(pid).update(data);
+      } else pid = (await db.collection('distributors').add({...data, createdAt: Date.now()})).id;
+      if (devId) await db.collection('devices').doc(devId).update({partnerId: pid});
+      publishPartnerStats();
       window.editDist = null; toast('Saved ✓'); render(); };
     $('dcancel').onclick = () => { window.editDist = null; render(); };
     document.querySelectorAll('[data-dup]').forEach(b => b.onclick = async () => {
@@ -423,17 +535,25 @@ const BIND = {
     document.querySelectorAll('[data-dedit]').forEach(b => b.onclick = async () => {
       const d = (await db.collection('distributors').doc(b.dataset.dedit).get()).data(); window.editDist = b.dataset.dedit;
       $('dlevel').value = d.level || 'distributor'; sync(); $('dparent').value = d.parent || ''; sync();
-      $('dname').value = d.name||''; $('dphone').value = d.phone||''; $('dpct').value = d.commission ?? ''; $('dtpct').value = d.teamCommission ?? ''; $('darea').value = d.area||'';
+      $('dname').value = d.name||''; $('dphone').value = d.phone||''; $('dpct').value = d.commission ?? ''; $('dtpct').value = d.teamCommission ?? ''; $('darea').value = d.area||''; $('ddev').value = d.deviceCode||'';
       $('dtitle').textContent = 'Edit: ' + (d.name||''); $('dsave').textContent = 'Save changes'; $('dcancel').style.display = '';
       $('dform').scrollIntoView({behavior:'smooth'}); });
     document.querySelectorAll('[data-ddel]').forEach(b => b.onclick = async () => {
       if (!confirm('Remove this person? Their past sales stay on the codes, and people under them move directly under you.')) return;
+      const gone = (await db.collection('distributors').doc(b.dataset.ddel).get()).data() || {};
+      if (gone.device) await db.collection('devices').doc(gone.device).update({partnerId: ''}).catch(() => {});
+      await db.collection('partnerStats').doc(b.dataset.ddel).delete().catch(() => {});
       const kids = await db.collection('distributors').where('parent', '==', b.dataset.ddel).get();
       const batch = db.batch(); kids.docs.forEach(k => batch.update(k.ref, {parent: ''})); batch.delete(db.collection('distributors').doc(b.dataset.ddel));
       await batch.commit(); toast('Removed'); render(); });
   },
   users(){
     const inc = firebase.firestore.FieldValue.increment;
+    let f = '';
+    const apply = () => { const q = $('usearch').value.trim().toLowerCase();
+      document.querySelectorAll('[data-hay]').forEach(el => { el.style.display = (!f || el.dataset.st === f) && (!q || el.dataset.hay.includes(q)) ? '' : 'none'; }); };
+    $('usearch').oninput = apply;
+    document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { f = b.dataset.f; document.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); apply(); });
     document.querySelectorAll('[data-gift]').forEach(b => b.onclick = async () => {
       const days = Number(prompt('How many free days? They are added on top of the trial or plan.', '30') || 0); if (!days) return;
       await db.collection('devices').doc(b.dataset.gift).update({extraDays: inc(days)});
