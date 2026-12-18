@@ -106,6 +106,7 @@ $('out').onclick = () => auth.signOut();
 
 const TABS = [['dash','📊 Dashboard'],['settings','💳 Trial & Payment'],['plans','📦 Plans'],['codes','🔑 Codes'],['banners','🖼️ Banners'],['notify','🔔 Notifications'],['update','⬆️ App Update'],['distributors','🤝 Distributors'],['users','👥 Users']];
 let cur = 'dash';
+const LEVELS = {super:{name:'Super Distributor', icon:'👑', cls:'g'}, master:{name:'Master Distributor', icon:'⭐', cls:''}, distributor:{name:'Distributor', icon:'🤝', cls:''}};
 function nav(){ $('tabs').innerHTML = TABS.map(([k,n]) => `<button data-k="${k}" class="${k===cur?'on':''}">${n}</button>`).join(''); }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { cur = b.dataset.k; render(); } };
 
@@ -203,7 +204,7 @@ const VIEWS = {
       <label>Plan</label><select id="cp">${pl.map((p,i) => `<option value="${i}">${esc(p.name)} (${esc(p.days)} days)</option>`).join('')}<option value="x">Custom days</option></select>
       <div class="row"><div class="grow"><label>Custom days</label><input id="cd" type="number" placeholder="only for Custom"></div><div class="grow"><label>How many codes</label><input id="cn" type="number" value="1" min="1" max="50"></div></div>
       <label>Note (customer name or phone, optional)</label><input id="cnote">
-      <label>Sold through a distributor? (optional)</label><select id="cdist"><option value="">No, sold by me</option>${dists.map(d => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(d.commission)}%)</option>`).join('')}</select>
+      <label>Sold through a distributor? (optional)</label><select id="cdist"><option value="">No, sold by me</option>${dists.map(d => `<option value="${esc(d.id)}">${esc(d.name)} · ${esc((LEVELS[d.level]||LEVELS.distributor).name)}</option>`).join('')}</select>
       <button class="btn" id="gen">Make codes</button>
       <p class="note">Give one code to one customer after they pay. A code works on one phone only.</p></div>
       <div class="card">${rows || '<p class="note">No codes yet.</p>'}</div>`;
@@ -235,28 +236,39 @@ const VIEWS = {
     const price = c => Number(c.price ?? (cfg.plans||[]).find(p => p.name === c.plan)?.price ?? 0);
     const mk = window.distMonth || new Date().toISOString().slice(0,7);
     const inMonth = c => { const t = ms(c.usedAt); return t && new Date(t).toISOString().slice(0,7) === mk; };
-    const cards = dists.map(d => {
-      const mine = codes.filter(c => c.distributor === d.id), sold = mine.filter(c => c.usedBy), month = sold.filter(inMonth);
-      const mSales = month.reduce((a,c) => a + price(c), 0), tSales = sold.reduce((a,c) => a + price(c), 0);
-      const pct = Number(d.commission||0), mCom = Math.round(mSales*pct/100), tCom = Math.round(tSales*pct/100);
-      return `<div class="card"><h4>${esc(d.name)} <span class="chip">${pct}% commission</span></h4>
-        <span class="note">${esc(d.phone||'')}${d.area ? ' · '+esc(d.area) : ''} · since ${fmt(d.createdAt)}</span>
+    const byId = Object.fromEntries(dists.map(d => [d.id, d]));
+    const team = id => { const out = []; const walk = pid => dists.filter(x => x.parent === pid).forEach(x => { out.push(x); walk(x.id); }); walk(id); return out; };
+    const salesOf = ids => { const sold = codes.filter(c => c.usedBy && ids.includes(c.distributor)); const m = sold.filter(inMonth);
+      return {n: m.length, month: m.reduce((a,c) => a + price(c), 0), all: sold.reduce((a,c) => a + price(c), 0)}; };
+    const order = ['super','master','distributor'];
+    const card = d => {
+      const lv = LEVELS[d.level||'distributor'], tm = team(d.id), own = salesOf([d.id]), ts = salesOf(tm.map(x => x.id));
+      const pct = Number(d.commission||0), tp = Number(d.teamCommission||0);
+      const mCom = Math.round(own.month*pct/100 + ts.month*tp/100), tCom = Math.round(own.all*pct/100 + ts.all*tp/100);
+      const mine = codes.filter(c => c.distributor === d.id);
+      const up = d.level === 'super' ? '' : `<button class="btn o sm" data-dup="${esc(d.id)}">⬆️ Upgrade to ${LEVELS[d.level === 'master' ? 'super' : 'master'].name}</button>`;
+      return `<div class="card"><h4>${esc(d.name)} <span class="chip ${lv.cls}">${lv.icon} ${lv.name}</span></h4>
+        <span class="note">${esc(d.phone||'')}${d.area ? ' · '+esc(d.area) : ''}${d.parent && byId[d.parent] ? ' · under '+esc(byId[d.parent].name) : ''} · since ${fmt(d.createdAt)}</span>
         <div class="kpis" style="margin:12px 0 0">
-          <div class="kpi"><span>Sold this month</span><b>${month.length}</b></div>
-          <div class="kpi"><span>Sales this month</span><b>₹${mSales.toLocaleString('en-IN')}</b></div>
+          <div class="kpi"><span>Own sales this month</span><b>${own.n} · ₹${own.month.toLocaleString('en-IN')}</b></div>
+          ${d.level !== 'distributor' ? `<div class="kpi"><span>Team sales this month (${tm.length} people)</span><b>${ts.n} · ₹${ts.month.toLocaleString('en-IN')}</b></div>` : ''}
           <div class="kpi"><span>Commission this month</span><b style="color:var(--green)">₹${mCom.toLocaleString('en-IN')}</b></div>
           <div class="kpi"><span>All-time commission</span><b>₹${tCom.toLocaleString('en-IN')}</b></div>
         </div>
-        <p class="note">${mine.length} codes given · ${sold.length} activated · ${mine.length - sold.length} not used yet</p>
-        <button class="btn o sm" data-dedit="${esc(d.id)}">Edit</button> <button class="btn r sm" data-ddel="${esc(d.id)}">Remove</button></div>`; }).join('');
-    return `<h2>Distributors</h2><p class="note">Give codes through a distributor (choose them on the Codes page). Every time their customer activates or renews, the distributor earns their commission on that plan's price.</p>
+        <p class="note">Own sales ${pct}%${d.level !== 'distributor' ? ' · team sales '+tp+'%' : ''} · ${mine.length} codes given, ${mine.filter(c => c.usedBy).length} activated</p>
+        ${up} <button class="btn o sm" data-dedit="${esc(d.id)}">Edit</button> <button class="btn r sm" data-ddel="${esc(d.id)}">Remove</button></div>`; };
+    const groups = order.map(l => { const list = dists.filter(d => (d.level||'distributor') === l); return list.length ? `<h2 style="font-size:16px">${LEVELS[l].icon} ${LEVELS[l].name}s (${list.length})</h2>` + list.map(card).join('') : ''; }).join('');
+    const parents = dists.filter(d => d.level === 'super' || d.level === 'master');
+    return `<h2>Distributors</h2><p class="note">Three levels: Super Distributor → Master Distributor → Distributor. Everyone earns their own % on codes they sell. Masters and Supers also earn their team % on everything sold by the people under them.</p>
       <div class="card"><label>Month</label><input id="dmonth" type="month" value="${mk}"></div>
-      ${cards || '<div class="card"><p class="note">No distributors yet.</p></div>'}
-      <div class="card" id="dform"><b id="dtitle">Add a distributor</b>
+      ${groups || '<div class="card"><p class="note">No distributors yet.</p></div>'}
+      <div class="card" id="dform"><b id="dtitle">Add a person</b>
+        <label>Level</label><select id="dlevel">${order.slice().reverse().map(l => `<option value="${l}">${LEVELS[l].icon} ${LEVELS[l].name}</option>`).join('')}</select>
+        <label>Under (optional)</label><select id="dparent"><option value="">Directly under me</option>${parents.map(d => `<option value="${esc(d.id)}" data-lv="${d.level}">${esc(d.name)} (${LEVELS[d.level].name})</option>`).join('')}</select>
         <label>Name</label><input id="dname" placeholder="Rahul Das">
-        <div class="row"><div class="grow"><label>Phone / WhatsApp</label><input id="dphone" placeholder="98xxxxxxxx"></div><div class="grow"><label>Commission (%)</label><input id="dpct" type="number" placeholder="25"></div></div>
-        <label>Area (optional)</label><input id="darea" placeholder="Krishnanagar">
-        <button class="btn" id="dsave">Add distributor</button> <button class="btn sm" id="dcancel" style="display:none">Cancel</button></div>`;
+        <div class="row"><div class="grow"><label>Phone / WhatsApp</label><input id="dphone" placeholder="98xxxxxxxx"></div><div class="grow"><label>Area (optional)</label><input id="darea" placeholder="Krishnanagar"></div></div>
+        <div class="row"><div class="grow"><label>Own sales commission (%)</label><input id="dpct" type="number" placeholder="25"></div><div class="grow" id="dtwrap"><label>Team sales commission (%)</label><input id="dtpct" type="number" placeholder="5"></div></div>
+        <button class="btn" id="dsave">Add</button> <button class="btn sm" id="dcancel" style="display:none">Cancel</button></div>`;
   },
   async users(){
     const snap = await db.collection('devices').orderBy('lastSeen','desc').limit(200).get();
@@ -338,23 +350,40 @@ const BIND = {
   },
   update(){ $('usave').onclick = () => saveCfg({latestVersion: num('uv'), updateUrl: $('uu').value.trim(), updateMessage: $('um').value.trim()}); },
   distributors(){
+    const sync = () => { const lv = $('dlevel').value, rank = {distributor:0, master:1, super:2};
+      $('dtwrap').style.display = lv === 'distributor' ? 'none' : '';
+      [...$('dparent').options].forEach(o => { if (o.value) o.hidden = rank[o.dataset.lv] <= rank[lv]; });
+      if ($('dparent').selectedOptions[0]?.hidden) $('dparent').value = ''; };
+    $('dlevel').onchange = sync; sync();
     $('dmonth').onchange = () => { window.distMonth = $('dmonth').value; render(); };
     $('dsave').onclick = async () => {
-      const name = $('dname').value.trim(), commission = num('dpct');
-      if (!name) return toast('Enter a name');
-      const data = {name, phone: $('dphone').value.trim(), area: $('darea').value.trim(), commission};
+      const name = $('dname').value.trim(); if (!name) return toast('Enter a name');
+      const level = $('dlevel').value;
+      const data = {name, level, parent: $('dparent').value, phone: $('dphone').value.trim(), area: $('darea').value.trim(),
+        commission: num('dpct'), teamCommission: level === 'distributor' ? 0 : num('dtpct')};
       if (window.editDist) await db.collection('distributors').doc(window.editDist).update(data);
       else await db.collection('distributors').add({...data, createdAt: Date.now()});
       window.editDist = null; toast('Saved ✓'); render(); };
     $('dcancel').onclick = () => { window.editDist = null; render(); };
+    document.querySelectorAll('[data-dup]').forEach(b => b.onclick = async () => {
+      const ref = db.collection('distributors').doc(b.dataset.dup), d = (await ref.get()).data();
+      const next = d.level === 'master' ? 'super' : 'master';
+      const tp = Number(prompt(`Upgrade ${d.name} to ${LEVELS[next].name}.\nTeam sales commission (%)?`, d.teamCommission || 5));
+      if (isNaN(tp)) return;
+      let parent = d.parent || '';
+      if (parent) { const p = (await db.collection('distributors').doc(parent).get()).data(); if (!p || next === 'super' || p.level !== 'super') parent = ''; }
+      await ref.update({level: next, teamCommission: tp, parent}); toast('Upgraded to ' + LEVELS[next].name + ' ✓'); render(); });
     document.querySelectorAll('[data-dedit]').forEach(b => b.onclick = async () => {
       const d = (await db.collection('distributors').doc(b.dataset.dedit).get()).data(); window.editDist = b.dataset.dedit;
-      $('dname').value = d.name||''; $('dphone').value = d.phone||''; $('dpct').value = d.commission ?? ''; $('darea').value = d.area||'';
-      $('dtitle').textContent = 'Edit distributor: ' + (d.name||''); $('dsave').textContent = 'Save changes'; $('dcancel').style.display = '';
+      $('dlevel').value = d.level || 'distributor'; sync(); $('dparent').value = d.parent || ''; sync();
+      $('dname').value = d.name||''; $('dphone').value = d.phone||''; $('dpct').value = d.commission ?? ''; $('dtpct').value = d.teamCommission ?? ''; $('darea').value = d.area||'';
+      $('dtitle').textContent = 'Edit: ' + (d.name||''); $('dsave').textContent = 'Save changes'; $('dcancel').style.display = '';
       $('dform').scrollIntoView({behavior:'smooth'}); });
     document.querySelectorAll('[data-ddel]').forEach(b => b.onclick = async () => {
-      if (!confirm('Remove this distributor? Their past sales stay on the codes.')) return;
-      await db.collection('distributors').doc(b.dataset.ddel).delete(); toast('Removed'); render(); });
+      if (!confirm('Remove this person? Their past sales stay on the codes, and people under them move directly under you.')) return;
+      const kids = await db.collection('distributors').where('parent', '==', b.dataset.ddel).get();
+      const batch = db.batch(); kids.docs.forEach(k => batch.update(k.ref, {parent: ''})); batch.delete(db.collection('distributors').doc(b.dataset.ddel));
+      await batch.commit(); toast('Removed'); render(); });
   },
   users(){
     document.querySelectorAll('[data-gift]').forEach(b => b.onclick = async () => {
