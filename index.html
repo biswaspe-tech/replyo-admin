@@ -33,6 +33,9 @@ textarea{min-height:80px}
 .chip.g{background:#E2F5EC;color:var(--green)}.chip.r{background:#FBE7E3;color:var(--red)}
 .code{font:700 16px ui-monospace,monospace;letter-spacing:.06em}
 .banner{width:100%;border-radius:12px;display:block;margin:6px 0}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:10px}
+.bgrid .item{border:1px solid var(--line);border-radius:14px;padding:8px}
+.bgrid .banner{max-height:110px;object-fit:cover}
 #login{max-width:420px;margin:60px auto;text-align:center}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--deep);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;display:none;z-index:9}
 .scroll{overflow-x:auto}
@@ -213,8 +216,10 @@ const VIEWS = {
   async banners(){
     const b = cfg.banners || [];
     return `<h2>Banners</h2><p class="note">Shown on the app's Home page and change every 4 seconds. Best size: 1200 × 500 pixels (wide). Big pictures are shrunk automatically.</p>
-      <div class="card">${b.length ? b.map((x,i) => `<div class="item"><img class="banner" src="${esc(x.image)}" alt="Banner ${i+1}"><div class="row"><span class="note grow">${esc(x.link||'No link')}</span><button class="btn r sm" data-del="${i}">Remove</button></div></div>`).join('') : '<p class="note">No banners yet.</p>'}</div>
-      <div class="card"><b>Add a banner (1200 × 500 px)</b><label>Picture (1200 × 500 px)</label><input id="bf" type="file" accept="image/*"><label>Link when tapped (optional)</label><input id="bl" placeholder="https://…"><button class="btn" id="badd">Upload banner</button></div>`;
+      <div class="card"><b>Add a banner (1200 × 500 px)</b><label>Picture (1200 × 500 px)</label><input id="bf" type="file" accept="image/*"><label>Link when tapped (optional)</label><input id="bl" placeholder="https://…"><button class="btn" id="badd">Upload banner</button></div>
+      <div class="card"><b>Current banners (${b.length})</b>
+      ${b.length ? '<div class="bgrid">' + b.map((x,i) => `<div class="item"><img class="banner" src="${esc(x.image)}" alt="Banner ${i+1}"><div class="row"><span class="note grow">${esc(x.link||'No link')}</span><button class="btn r sm" data-del="${i}">Remove</button></div></div>`).join('') + '</div>' : '<p class="note">No banners yet.</p>'}</div>
+`;
   },
   async notify(){
     const snap = await db.collection('notices').orderBy('createdAt','desc').limit(20).get();
