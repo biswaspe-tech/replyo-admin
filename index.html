@@ -179,6 +179,7 @@ const VIEWS = {
         ${k('₹','g','₹'+earned.toLocaleString('en-IN'),'Plan sales (est.)')}
         ${k('🔑','b',unused,'Unused codes')}
       </div>
+      ${endingCard(devs, codes)}
       ${chartCard(devs, codes, price)}
       <div class="grid2">
         <div class="card"><h4>Customers by area</h4>${areaList(devs)}</div>
@@ -346,6 +347,18 @@ const VIEWS = {
 const monthKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); };
 const lastMonths = n => { const out = [], d = new Date(); d.setDate(1); for (let i = n-1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth()-i, 1); out.push(monthKey(x)); } return out; };
 const mLabel = k => new Date(k + '-01').toLocaleDateString('en-IN', {month:'short'});
+
+function endingCard(devs, codes){
+  const byCode = Object.fromEntries(codes.map(c => [c.id, c])), now = Date.now();
+  const rows = devs.filter(d => d.licenseCode && byCode[d.licenseCode] && !d.blocked).map(d => {
+      const l = byCode[d.licenseCode]; const end = ms(l.usedAt) + (Number(l.days)||0)*864e5 + (Number(d.extraDays)||0)*864e5;
+      return {d, l, end}; })
+    .filter(x => ms(x.l.usedAt) && x.end > now - 3*864e5 && x.end < now + 7*864e5).sort((a,b) => a.end - b.end);
+  const left = e => { const days = Math.ceil((e - now)/864e5); return days < 0 ? `<span class="chip r">Ended ${-days}d ago</span>` : days === 0 ? '<span class="chip r">Ends today</span>' : `<span class="chip">${days} day${days === 1 ? '' : 's'} left</span>`; };
+  return `<div class="card"><h4>⏳ Plans ending this week <span class="note">${rows.length}</span></h4>${rows.map(x =>
+    `<div class="item row"><div class="grow"><b>${esc(x.d.name || x.d.business || 'Unknown')}</b> ${left(x.end)}<br><span class="note">${esc(x.l.plan||'')} · ends ${new Date(x.end).toLocaleDateString('en-IN')}${x.d.phone ? ' · '+esc(x.d.phone) : ''}</span></div>
+      <button class="btn o sm" data-endmsg="${esc(x.d.id)}" data-name="${esc(x.d.name || x.d.business || 'this phone')}">📩 Message</button></div>`).join('') || '<p class="note">No plan ends in the next 7 days. Their phones also get a reminder by themselves 3 days and 1 day before.</p>'}</div>`;
+}
 function chartCard(devs, codes, price){
   const ms6 = lastMonths(6);
   const sales = ms6.map(m => codes.filter(c => c.usedBy && c.plan !== 'Gift' && ms(c.usedAt) && monthKey(ms(c.usedAt)) === m).reduce((a,c) => a + Number(c.price ?? price(c.plan) ?? 0), 0));
@@ -415,6 +428,10 @@ const BIND = {
       downloadCsv('Replyo codes ' + new Date().toISOString().slice(0,10) + '.csv', [['Code','Plan','Days','Price ₹','Partner','Note','Made on','Used on','Used by','Blocked']]
         .concat(codes.map(c => [c.id, c.plan||'', c.days||0, price(c), dists[c.distributor]||'', c.note||'', dstr(c.createdAt), dstr(ms(c.usedAt)), c.usedBy ? (devs[c.usedBy]?.name || devs[c.usedBy]?.business || c.usedBy) : '', c.blocked ? 'Yes' : ''])));
     };
+    document.querySelectorAll('[data-endmsg]').forEach(b => b.onclick = async () => {
+      const body = prompt('Message to ' + b.dataset.name + ':', 'আপনার Replyo প্ল্যান শিগগিরই শেষ হচ্ছে। রিনিউ করতে এই নম্বরে যোগাযোগ করুন।'); if (!body) return;
+      await db.collection('direct').add({to: b.dataset.endmsg, title: 'Replyo', body: body.trim(), link: '', createdAt: Date.now()});
+      toast('Sent ✓'); });
     publishPartnerStats();
   },
   settings(){ $('save').onclick = () => saveCfg({trialDays: num('trialDays'), paymentLink: $('paymentLink').value.trim(), contact: $('contact').value.trim()});
