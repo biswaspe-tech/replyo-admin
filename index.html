@@ -304,8 +304,10 @@ const VIEWS = {
       return `<div class="item row"><div class="grow"><b>${esc(u.business || 'Unknown business')}</b> <span class="note">${esc(u.model||'')}</span><br>
         <span class="note">Installed ${fmt(u.firstSeen)} · last seen ${fmt(u.lastSeen)} · v${esc(u.appVersion||'?')} · code ${refOf(u.id)}</span><br>
         ${u.licenseCode ? '<span class="chip g">Code '+esc(u.licenseCode)+'</span>' : t ? '<span class="chip">On trial</span>' : '<span class="chip r">Trial ended</span>'}
-        ${u.extraDays ? ' <span class="chip">+'+esc(u.extraDays)+' free days</span>' : ''}${u.referredBy ? ' <span class="chip">Invited by '+esc(u.referredBy)+'</span>' : ''}</div>
-        <button class="btn o sm" data-gift="${esc(u.id)}">Give free days</button></div>`; }).join('') || '<p class="note">No phones yet.</p>'}</div>`;
+        ${u.extraDays ? ' <span class="chip">+'+esc(u.extraDays)+' free days</span>' : ''}${u.referredBy ? ' <span class="chip">Invited by '+esc(u.referredBy)+'</span>' : ''}
+        ${u.blocked ? ' <span class="chip r">⛔ Blocked</span>' : ''}</div>
+        <div style="display:flex;flex-direction:column;gap:6px"><button class="btn o sm" data-gift="${esc(u.id)}">Give free days</button>
+        <button class="btn ${u.blocked ? '' : 'r'} sm" data-block="${esc(u.id)}" data-on="${u.blocked ? 1 : 0}">${u.blocked ? 'Unblock' : 'Block'}</button></div></div>`; }).join('') || '<p class="note">No phones yet.</p>'}</div>`;
   }
 };
 
@@ -431,6 +433,10 @@ const BIND = {
       const days = Number(prompt('How many free days? They are added on top of the trial or plan.', '30') || 0); if (!days) return;
       await db.collection('devices').doc(b.dataset.gift).update({extraDays: inc(days)});
       toast('Gave ' + days + ' days ✓'); render(); });
+    document.querySelectorAll('[data-block]').forEach(b => b.onclick = async () => {
+      const on = b.dataset.on === '1';
+      if (!on && !confirm('Block this phone? Riya stops replying there within about 30 minutes, and the app shows "Please contact the Admin".')) return;
+      await db.collection('devices').doc(b.dataset.block).update({blocked: !on}); toast(on ? 'Unblocked ✓' : 'Blocked'); render(); });
     $('refsave').onclick = () => saveCfg({referralDays: num('refdays') || 7}).then(render);
     document.querySelectorAll('[data-reward]').forEach(b => b.onclick = async () => {
       const days = cfg.referralDays ?? 7, batch = db.batch();
