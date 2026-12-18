@@ -33,6 +33,10 @@ textarea{min-height:80px}
 .chip.g{background:#E2F5EC;color:var(--green)}.chip.r{background:#FBE7E3;color:var(--red)}
 .code{font:700 16px ui-monospace,monospace;letter-spacing:.06em}
 .banner{width:100%;border-radius:12px;display:block;margin:6px 0}
+.nrow{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.nrow img{width:88px;height:44px;object-fit:cover;border-radius:8px;flex:none}
+.nic{width:44px;height:44px;border-radius:10px;background:#E8EEFF;display:grid;place-items:center;flex:none}
+.nb{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:10px}
 .bgrid .item{border:1px solid var(--line);border-radius:14px;padding:8px}
 .bgrid .banner{max-height:110px;object-fit:cover}
@@ -224,11 +228,11 @@ const VIEWS = {
   },
   async notify(){
     const snap = await db.collection('notices').orderBy('createdAt','desc').limit(20).get();
-    return `<h2>Send a notification</h2><div class="card"><p class="note">Arrives on every Replyo phone as a notification named "Replyo", within about 30 minutes (sooner if the app is opened).</p>
+    return `<h2>Send a notification</h2><div class="card"><p class="note">Arrives on every Replyo phone as a notification named "Replyo", within about 5 minutes while Riya is on (app 4.5 or newer).</p>
       <label>Title</label><input id="nt" placeholder="New offer!"><label>Message</label><textarea id="nb"></textarea><label>Banner picture (optional, 1024 × 512 px)</label><input id="ni" type="file" accept="image/*">
       <label>Link when tapped (optional)</label><input id="nl" placeholder="https://…">
       <button class="btn" id="send">Send to all</button></div>
-      <div class="card"><b>Sent</b>${snap.docs.map(d => { const n = d.data(); return `<div class="item">${n.image ? `<img class="banner" src="${esc(n.image)}" alt="">` : ''}<b>${esc(n.title)}</b><br><span class="note">${esc(n.body)}<br>${fmt(ms(n.createdAt))}</span></div>`; }).join('') || '<p class="note">Nothing sent yet.</p>'}</div>`;
+      <div class="card"><b>Sent (${snap.size})</b>${snap.docs.map(d => { const n = d.data(); return `<div class="nrow">${n.image ? `<img src="${esc(n.image)}" alt="">` : '<div class="nic">🔔</div>'}<div class="grow" style="min-width:0"><b>${esc(n.title)}</b><div class="nb">${esc(n.body)}</div><span class="note">${fmt(ms(n.createdAt))}${n.link ? ' · 🔗 link' : ''}</span></div><button class="btn r sm" data-ndel="${esc(d.id)}">Delete</button></div>`; }).join('') || '<p class="note">Nothing sent yet.</p>'}</div>`;
   },
   async update(){
     return `<h2>App Update</h2><div class="card"><p class="note">When you publish a new APK, enter its version number here. Phones with an older version see "New update available" on Home.</p>
@@ -361,6 +365,9 @@ const BIND = {
     $('bsecsave').onclick = () => { const v = Math.min(60, Math.max(2, num('bsec') || 4)); saveCfg({bannerSeconds: v}).then(render); };
   },
   notify(){
+    document.querySelectorAll('[data-ndel]').forEach(b => b.onclick = async () => {
+      if (!confirm('Delete this from the list? Phones that already got it keep it.')) return;
+      await db.collection('notices').doc(b.dataset.ndel).delete(); toast('Deleted'); render(); });
     $('send').onclick = async () => { const title = $('nt').value.trim(), body = $('nb').value.trim();
       if (!title || !body) return toast('Enter a title and message');
       let image = '';
