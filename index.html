@@ -36,8 +36,34 @@ textarea{min-height:80px}
 #login{max-width:420px;margin:60px auto;text-align:center}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--deep);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;display:none;z-index:9}
 .scroll{overflow-x:auto}
+/* ---- pro look ---- */
+header{position:relative}
+.logo{width:40px;height:40px;border-radius:12px;background:#fff;color:var(--blue);display:grid;place-items:center;font:800 20px Inter,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.18);flex:none}
+.hello{background:linear-gradient(135deg,#16204A,#2F5BFF);color:#fff;border-radius:20px;padding:20px;margin-bottom:14px;position:relative;overflow:hidden}
+.hello h3{margin:0 0 4px;font-size:20px}.hello p{margin:0;color:#C9D4FF;font-size:13.5px}
+.hello::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.08)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:#fff;border-radius:18px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.05);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.kpi .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px}
+.kpi b{font-size:28px;font-weight:800;line-height:1}.kpi span{color:var(--mut);font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.ic.b{background:#E8EEFF}.ic.g{background:#E2F5EC}.ic.a{background:#FFF3DC}.ic.v{background:#F0E8FF}.ic.r{background:#FBE7E3}
+.grid2{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:760px){.grid2{grid-template-columns:1fr 1fr}}
+.card h4{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.card h4 a{font-size:12.5px;color:var(--blue);cursor:pointer;font-weight:600}
+.qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.qa button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:14px 10px;font:600 13.5px Inter,sans-serif;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px}
+.qa button:hover,.kpi:hover{border-color:#C3D0FF}
+.qa i{font-style:normal;font-size:22px}
+.bar{height:8px;background:#EEF1F8;border-radius:6px;overflow:hidden;margin-top:6px}.bar div{height:100%;background:linear-gradient(90deg,var(--blue),#7C9BFF)}
+@media(min-width:960px){
+  #app{display:grid;grid-template-columns:220px 1fr}
+  nav{flex-direction:column;height:calc(100vh - 76px);top:0;border-bottom:0;border-right:1px solid var(--line);padding:16px 12px}
+  nav button{text-align:left}
+  main{max-width:1000px}
+}
 </style></head><body>
-<header><b>Replyo Admin<small id="who">Owner control panel</small></b><button id="out" hidden>Sign out</button></header>
+<header><div class="logo">R</div><b>Replyo Admin<small id="who">Owner control panel</small></b><button id="out" hidden>Sign out</button></header>
 <div id="login" class="card"><h2>Sign in</h2><p class="note">Only the owner's Google account can open this panel.</p><button class="btn" id="signin">Continue with Google</button><p class="note" id="lerr"></p></div>
 <div id="app" hidden>
 <nav id="tabs"></nav>
@@ -78,7 +104,7 @@ $('signin').onclick = async () => {
 };
 $('out').onclick = () => auth.signOut();
 
-const TABS = [['dash','Dashboard'],['settings','Trial & Payment'],['plans','Plans'],['codes','Codes'],['banners','Banners'],['notify','Notifications'],['update','App Update'],['users','Users']];
+const TABS = [['dash','📊 Dashboard'],['settings','💳 Trial & Payment'],['plans','📦 Plans'],['codes','🔑 Codes'],['banners','🖼️ Banners'],['notify','🔔 Notifications'],['update','⬆️ App Update'],['users','👥 Users']];
 let cur = 'dash';
 function nav(){ $('tabs').innerHTML = TABS.map(([k,n]) => `<button data-k="${k}" class="${k===cur?'on':''}">${n}</button>`).join(''); }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { cur = b.dataset.k; render(); } };
@@ -106,20 +132,46 @@ async function render(){
 // ---------------- views ----------------
 const VIEWS = {
   async dash(){
-    const devs = (await db.collection('devices').get()).docs.map(d => d.data());
-    const codes = (await db.collection('licenses').get()).docs.map(d => d.data());
+    const devDocs = (await db.collection('devices').get()).docs;
+    const devs = devDocs.map(d => ({id: d.id, ...d.data()}));
+    const codes = (await db.collection('licenses').get()).docs.map(d => ({id: d.id, ...d.data()}));
     const now = Date.now(), trial = (cfg.trialDays ?? 7) * 864e5;
-    const inTrial = devs.filter(d => now < (d.firstSeen||0) + trial).length;
+    const inTrial = devs.filter(d => !d.licenseCode && now < (d.firstSeen||0) + trial).length;
     const active7 = devs.filter(d => now - (d.lastSeen||0) < 7*864e5).length;
-    const paid = codes.filter(c => c.usedBy && !c.blocked && now < ms(c.usedAt) + (c.days||0)*864e5).length;
-    const unused = codes.filter(c => !c.usedBy).length;
-    return `<h2>Dashboard</h2><div class="stats">
-      <div class="card stat"><b>${devs.length}</b><span>Phones installed</span></div>
-      <div class="card stat"><b>${active7}</b><span>Active this week</span></div>
-      <div class="card stat"><b>${inTrial}</b><span>On free trial</span></div>
-      <div class="card stat"><b style="color:var(--green)">${paid}</b><span>Paid plans running</span></div>
-      <div class="card stat"><b>${unused}</b><span>Unused codes</span></div></div>
-      <p class="note">Trial is ${cfg.trialDays ?? 7} days. Change it under Trial & Payment.</p>`;
+    const today = devs.filter(d => now - (d.lastSeen||0) < 864e5).length;
+    const paidC = codes.filter(c => c.usedBy && !c.blocked && now < ms(c.usedAt) + (c.days||0)*864e5);
+    const ended = devs.filter(d => !d.licenseCode && now >= (d.firstSeen||0) + trial).length;
+    const price = n => Number((cfg.plans||[]).find(p => p.name === n)?.price || 0);
+    const earned = codes.filter(c => c.usedBy && c.plan !== 'Gift').reduce((a, c) => a + price(c.plan), 0);
+    const unused = codes.filter(c => !c.usedBy && !c.blocked).length;
+    const conv = devs.length ? Math.round(paidC.length * 100 / devs.length) : 0;
+    const h = new Date().getHours(), greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    const recent = [...devs].sort((a,b) => (b.lastSeen||0) - (a.lastSeen||0)).slice(0, 5);
+    const rc = [...codes].filter(c => c.usedBy).sort((a,b) => ms(b.usedAt) - ms(a.usedAt)).slice(0, 5);
+    const k = (ic, cls, v, t) => `<div class="kpi"><div class="ic ${cls}">${ic}</div><b>${v}</b><span>${t}</span></div>`;
+    return `<div class="hello"><h3>${greet} 👋</h3><p>${new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'})} · Free trial: ${cfg.trialDays ?? 7} days</p></div>
+      <div class="kpis">
+        ${k('📱','b',devs.length,'Total installs')}
+        ${k('🟢','g',today,'Active today')}
+        ${k('📈','v',active7,'Active this week')}
+        ${k('⏳','a',inTrial,'On free trial')}
+        ${k('✅','g',paidC.length,'Paid plans')}
+        ${k('⛔','r',ended,'Trial ended, not paid')}
+        ${k('₹','g','₹'+earned.toLocaleString('en-IN'),'Plan sales (est.)')}
+        ${k('🔑','b',unused,'Unused codes')}
+      </div>
+      <div class="card"><h4>Paid conversion <span>${conv}%</span></h4><div class="bar"><div style="width:${conv}%"></div></div>
+        <p class="note">${paidC.length} of ${devs.length} phones are on a paid plan right now.</p></div>
+      <div class="grid2">
+        <div class="card"><h4>Recently active phones <a data-go="users">See all</a></h4>${recent.map(d => `<div class="item"><b>${esc(d.business || 'Unnamed')}</b><br><span class="note">${esc(d.model||'')} · v${esc(d.appVersion||'?')} · ${fmt(d.lastSeen)}</span></div>`).join('') || '<p class="note">No phones yet.</p>'}</div>
+        <div class="card"><h4>Latest activations <a data-go="codes">See all</a></h4>${rc.map(c => `<div class="item"><span class="code">${esc(c.id)}</span><br><span class="note">${esc(c.plan)} · ${esc(c.days)} days · ${fmt(ms(c.usedAt))}</span></div>`).join('') || '<p class="note">No codes used yet.</p>'}</div>
+      </div>
+      <div class="card"><h4>Quick actions</h4><div class="qa">
+        <button data-go="codes"><i>🔑</i>Make a code</button>
+        <button data-go="notify"><i>🔔</i>Send notification</button>
+        <button data-go="banners"><i>🖼️</i>Add banner</button>
+        <button data-go="update"><i>⬆️</i>Announce update</button>
+      </div></div>`;
   },
   async settings(){
     return `<h2>Trial & Payment</h2><div class="card">
@@ -190,6 +242,7 @@ const num = id => Number($(id).value || 0);
 function makeCode(){ const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = 'RPL-'; for (let i = 0; i < 8; i++) { if (i === 4) s += '-'; s += a[Math.floor(Math.random()*a.length)]; } return s; }
 
 const BIND = {
+  dash(){ document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { cur = b.dataset.go; render(); scrollTo(0,0); }); },
   settings(){ $('save').onclick = () => saveCfg({trialDays: num('trialDays'), paymentLink: $('paymentLink').value.trim(), contact: $('contact').value.trim()}); },
   plans(){
     $('add').onclick = async () => { const name = $('pn').value.trim(), price = num('pp'), days = num('pd');
