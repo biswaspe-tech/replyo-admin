@@ -131,11 +131,11 @@ const VIEWS = {
   },
   async plans(){
     const pl = cfg.plans || [];
-    return `<h2>Plans</h2><div class="card">${pl.length ? pl.map((p,i) => `<div class="item row"><div class="grow"><b>${esc(p.name)}</b><br><span class="note">₹${esc(p.price)} · ${esc(p.days)} days</span></div><button class="btn r sm" data-del="${i}">Remove</button></div>`).join('') : '<p class="note">No plans yet.</p>'}</div>
-      <div class="card"><b>Add a plan</b>
+    return `<h2>Plans</h2><div class="card">${pl.length ? pl.map((p,i) => `<div class="item row"><div class="grow"><b>${esc(p.name)}</b><br><span class="note">₹${esc(p.price)} · ${esc(p.days)} days</span></div><button class="btn sm" data-edit="${i}">Edit</button> <button class="btn r sm" data-del="${i}">Remove</button></div>`).join('') : '<p class="note">No plans yet.</p>'}</div>
+      <div class="card" id="pform"><b id="ptitle">Add a plan</b>
       <label>Name</label><input id="pn" placeholder="Monthly">
       <div class="row"><div class="grow"><label>Price (₹)</label><input id="pp" type="number" placeholder="199"></div><div class="grow"><label>Days</label><input id="pd" type="number" placeholder="30"></div></div>
-      <button class="btn" id="add">Add plan</button></div>`;
+      <button class="btn" id="add">Add plan</button> <button class="btn sm" id="pcancel" style="display:none">Cancel</button></div>`;
   },
   async codes(){
     const snap = await db.collection('licenses').orderBy('createdAt','desc').limit(100).get();
@@ -193,7 +193,15 @@ const BIND = {
   plans(){
     $('add').onclick = async () => { const name = $('pn').value.trim(), price = num('pp'), days = num('pd');
       if (!name || !days) return toast('Enter a name and days');
-      await saveCfg({plans: [...(cfg.plans||[]), {name, price, days}]}); render(); };
+      const pl = [...(cfg.plans||[])];
+      if (window.editPlan != null) pl[window.editPlan] = {name, price, days}; else pl.push({name, price, days});
+      window.editPlan = null; await saveCfg({plans: pl}); render(); };
+    document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.edit, p = (cfg.plans||[])[i]; window.editPlan = i;
+      $('pn').value = p.name||''; $('pp').value = p.price ?? ''; $('pd').value = p.days ?? '';
+      $('ptitle').textContent = 'Edit plan: ' + (p.name||''); $('add').textContent = 'Save changes';
+      $('pcancel').style.display = ''; $('pform').scrollIntoView({behavior:'smooth'}); });
+    $('pcancel').onclick = () => { window.editPlan = null; render(); };
     document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
       const pl = [...(cfg.plans||[])]; pl.splice(+b.dataset.del, 1); await saveCfg({plans: pl}); render(); });
   },
