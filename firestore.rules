@@ -27,7 +27,7 @@ service cloud.firestore {
       allow create: if isAdmin() || request.resource.data.keys()
         .hasOnly(['firstSeen', 'lastSeen', 'appVersion', 'business', 'model']);
       allow update: if isAdmin() || request.resource.data.diff(resource.data).affectedKeys()
-        .hasOnly(['lastSeen', 'appVersion', 'business', 'licenseCode']);
+        .hasOnly(['lastSeen', 'appVersion', 'business', 'licenseCode', 'referredBy']);
     }
 
     // Distributors: only the owner can see or change them.

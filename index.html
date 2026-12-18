@@ -283,13 +283,25 @@ const VIEWS = {
         <button class="btn" id="dsave">Add</button> <button class="btn sm" id="dcancel" style="display:none">Cancel</button></div>`;
   },
   async users(){
-    const snap = await db.collection('devices').orderBy('lastSeen','desc').limit(200).get();
-    const now = Date.now(), trial = (cfg.trialDays ?? 7)*864e5;
-    return `<h2>Users</h2><div class="card">${snap.docs.map(d => { const u = d.data(); const t = now < (u.firstSeen||0)+trial;
+    const snap = await db.collection('devices').orderBy('lastSeen','desc').limit(300).get();
+    const devs = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    const now = Date.now(), trial = (cfg.trialDays ?? 7)*864e5, rd = cfg.referralDays ?? 7;
+    const refOf = id => 'R-' + id.slice(-6).toUpperCase();
+    const byRef = Object.fromEntries(devs.map(d => [refOf(d.id), d]));
+    const pending = devs.filter(d => d.referredBy && d.licenseCode && !d.refRewarded);
+    const refCard = `<div class="card"><h4>🎁 Referral rewards</h4>
+      <div class="row"><div class="grow"><label>Free days for both (inviter and new customer)</label><input id="refdays" type="number" value="${esc(rd)}"></div><button class="btn sm" id="refsave" style="margin-top:28px">Save</button></div>
+      ${pending.length ? pending.map(d => { const inv = byRef[d.referredBy];
+        return `<div class="item row"><div class="grow"><b>${esc(d.business||'Unknown')}</b> bought a plan with code <span class="code">${esc(d.referredBy)}</span><br>
+          <span class="note">Invited by ${inv ? '<b>'+esc(inv.business||'Unknown')+'</b>' : 'a phone not found'}</span></div>
+          <button class="btn sm" data-reward="${esc(d.id)}" data-inv="${inv ? esc(inv.id) : ''}">Give both +${esc(rd)} days</button></div>`; }).join('')
+        : '<p class="note">No rewards waiting. When someone activates a plan with a friend\'s code, it shows here.</p>'}</div>`;
+    return `<h2>Users</h2>${refCard}<div class="card">${devs.map(u => { const t = now < (u.firstSeen||0)+trial;
       return `<div class="item row"><div class="grow"><b>${esc(u.business || 'Unknown business')}</b> <span class="note">${esc(u.model||'')}</span><br>
-        <span class="note">Installed ${fmt(u.firstSeen)} · last seen ${fmt(u.lastSeen)} · v${esc(u.appVersion||'?')}</span><br>
-        ${u.licenseCode ? '<span class="chip g">Code '+esc(u.licenseCode)+'</span>' : t ? '<span class="chip">On trial</span>' : '<span class="chip r">Trial ended</span>'}</div>
-        <button class="btn o sm" data-gift="${esc(d.id)}">Give free days</button></div>`; }).join('') || '<p class="note">No phones yet.</p>'}</div>`;
+        <span class="note">Installed ${fmt(u.firstSeen)} · last seen ${fmt(u.lastSeen)} · v${esc(u.appVersion||'?')} · code ${refOf(u.id)}</span><br>
+        ${u.licenseCode ? '<span class="chip g">Code '+esc(u.licenseCode)+'</span>' : t ? '<span class="chip">On trial</span>' : '<span class="chip r">Trial ended</span>'}
+        ${u.extraDays ? ' <span class="chip">+'+esc(u.extraDays)+' free days</span>' : ''}${u.referredBy ? ' <span class="chip">Invited by '+esc(u.referredBy)+'</span>' : ''}</div>
+        <button class="btn o sm" data-gift="${esc(u.id)}">Give free days</button></div>`; }).join('') || '<p class="note">No phones yet.</p>'}</div>`;
   }
 };
 
@@ -407,13 +419,17 @@ const BIND = {
       await batch.commit(); toast('Removed'); render(); });
   },
   users(){
+    const inc = firebase.firestore.FieldValue.increment;
     document.querySelectorAll('[data-gift]').forEach(b => b.onclick = async () => {
-      const days = Number(prompt('How many free days?', '30') || 0); if (!days) return;
-      const c = makeCode(), dev = b.dataset.gift;
-      await db.collection('licenses').doc(c).set({plan: 'Gift', days, note: 'Given by owner', usedBy: dev,
-        usedAt: firebase.firestore.FieldValue.serverTimestamp(), blocked: false, createdAt: Date.now()});
-      await db.collection('devices').doc(dev).update({licenseCode: c});
+      const days = Number(prompt('How many free days? They are added on top of the trial or plan.', '30') || 0); if (!days) return;
+      await db.collection('devices').doc(b.dataset.gift).update({extraDays: inc(days)});
       toast('Gave ' + days + ' days ✓'); render(); });
+    $('refsave').onclick = () => saveCfg({referralDays: num('refdays') || 7}).then(render);
+    document.querySelectorAll('[data-reward]').forEach(b => b.onclick = async () => {
+      const days = cfg.referralDays ?? 7, batch = db.batch();
+      batch.update(db.collection('devices').doc(b.dataset.reward), {extraDays: inc(days), refRewarded: true});
+      if (b.dataset.inv) batch.update(db.collection('devices').doc(b.dataset.inv), {extraDays: inc(days)});
+      await batch.commit(); toast('Both got +' + days + ' days ✓'); render(); });
   }
 };
 }
