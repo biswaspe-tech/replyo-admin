@@ -157,7 +157,7 @@ const VIEWS = {
     const b = cfg.banners || [];
     return `<h2>Banners</h2><p class="note">Shown on the app's Home page and change every 4 seconds. Best size: 1200 × 500 pixels (wide). Big pictures are shrunk automatically.</p>
       <div class="card">${b.length ? b.map((x,i) => `<div class="item"><img class="banner" src="${esc(x.image)}" alt="Banner ${i+1}"><div class="row"><span class="note grow">${esc(x.link||'No link')}</span><button class="btn r sm" data-del="${i}">Remove</button></div></div>`).join('') : '<p class="note">No banners yet.</p>'}</div>
-      <div class="card"><b>Add a banner</b><label>Picture</label><input id="bf" type="file" accept="image/*"><label>Link when tapped (optional)</label><input id="bl" placeholder="https://…"><button class="btn" id="badd">Upload banner</button></div>`;
+      <div class="card"><b>Add a banner (1200 × 500 px)</b><label>Picture (1200 × 500 px)</label><input id="bf" type="file" accept="image/*"><label>Link when tapped (optional)</label><input id="bl" placeholder="https://…"><button class="btn" id="badd">Upload banner</button></div>`;
   },
   async notify(){
     const snap = await db.collection('notices').orderBy('createdAt','desc').limit(20).get();
