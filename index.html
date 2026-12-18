@@ -235,6 +235,8 @@ const VIEWS = {
       <label>Latest version number (versionCode)</label><input id="uv" type="number" value="${esc(cfg.latestVersion||'')}">
       <label>Download link for the new APK</label><input id="uu" placeholder="https://…" value="${esc(cfg.updateUrl||'')}">
       <label>What's new (short)</label><textarea id="um">${esc(cfg.updateMessage||'')}</textarea>
+      <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input id="uf" type="checkbox" style="width:auto" ${cfg.forceUpdate ? 'checked' : ''}> Must update (no "Later" button)</label>
+      <p class="note">Phones on version 4.0 or newer get a pop-up as soon as the app opens.</p>
       <button class="btn" id="usave">Save</button></div>`;
   },
   async distributors(){
@@ -363,7 +365,7 @@ const BIND = {
       await db.collection('notices').add({title, body, link: $('nl').value.trim(), image, createdAt: Date.now()});
       toast('Sent ✓'); render(); };
   },
-  update(){ $('usave').onclick = () => saveCfg({latestVersion: num('uv'), updateUrl: $('uu').value.trim(), updateMessage: $('um').value.trim()}); },
+  update(){ $('usave').onclick = () => saveCfg({latestVersion: num('uv'), updateUrl: $('uu').value.trim(), updateMessage: $('um').value.trim(), forceUpdate: $('uf').checked}); },
   distributors(){
     const sync = () => { const lv = $('dlevel').value, rank = {distributor:0, master:1, super:2};
       $('dtwrap').style.display = lv === 'distributor' ? 'none' : '';
