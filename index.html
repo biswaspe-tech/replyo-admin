@@ -306,7 +306,7 @@ const VIEWS = {
         ${u.licenseCode ? '<span class="chip g">Code '+esc(u.licenseCode)+'</span>' : t ? '<span class="chip">On trial</span>' : '<span class="chip r">Trial ended</span>'}
         ${u.extraDays ? ' <span class="chip">+'+esc(u.extraDays)+' free days</span>' : ''}${u.referredBy ? ' <span class="chip">Invited by '+esc(u.referredBy)+'</span>' : ''}
         ${u.blocked ? ' <span class="chip r">⛔ Blocked</span>' : ''}</div>
-        <div style="display:flex;flex-direction:column;gap:6px"><button class="btn o sm" data-gift="${esc(u.id)}">Give free days</button>
+        <div style="display:flex;flex-direction:column;gap:6px"><button class="btn sm" data-msg="${esc(u.id)}" data-name="${esc(u.business||'this phone')}">📩 Send update</button><button class="btn o sm" data-gift="${esc(u.id)}">Give free days</button>
         <button class="btn ${u.blocked ? '' : 'r'} sm" data-block="${esc(u.id)}" data-on="${u.blocked ? 1 : 0}">${u.blocked ? 'Unblock' : 'Block'}</button></div></div>`; }).join('') || '<p class="note">No phones yet.</p>'}</div>`;
   }
 };
@@ -437,6 +437,11 @@ const BIND = {
       const on = b.dataset.on === '1';
       if (!on && !confirm('Block this phone? Riya stops replying there within about 30 minutes, and the app shows "Please contact the Admin".')) return;
       await db.collection('devices').doc(b.dataset.block).update({blocked: !on}); toast(on ? 'Unblocked ✓' : 'Blocked'); render(); });
+    document.querySelectorAll('[data-msg]').forEach(b => b.onclick = async () => {
+      const title = prompt('Message to ' + b.dataset.name + ' only.\nTitle:', 'Replyo'); if (!title) return;
+      const body = prompt('Message:'); if (!body) return;
+      await db.collection('direct').add({to: b.dataset.msg, title: title.trim(), body: body.trim(), link: '', createdAt: Date.now()});
+      toast('Sent ✓ Arrives within about 5 minutes (app 4.6 or newer)'); });
     $('refsave').onclick = () => saveCfg({referralDays: num('refdays') || 7}).then(render);
     document.querySelectorAll('[data-reward]').forEach(b => b.onclick = async () => {
       const days = cfg.referralDays ?? 7, batch = db.batch();

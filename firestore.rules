@@ -31,6 +31,11 @@ service cloud.firestore {
     }
 
     // Distributors: only the owner can see or change them.
+    match /direct/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /distributors/{id} {
       allow read, write: if isAdmin();
     }
