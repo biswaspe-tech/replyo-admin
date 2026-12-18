@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Only the owner's Google account can change things from the admin website.
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email == "OWNER_EMAIL";
+    }
+
+    // Trial, plans, banners, update news: every app can read, only the owner can change.
+    match /config/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Notifications to all phones.
+    match /notices/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Each phone's record. A phone can create its record and update only harmless fields.
+    match /devices/{id} {
+      allow get: if true;
+      allow list, delete: if isAdmin();
+      allow create: if isAdmin() || request.resource.data.keys()
+        .hasOnly(['firstSeen', 'lastSeen', 'appVersion', 'business', 'model']);
+      allow update: if isAdmin() || request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['lastSeen', 'appVersion', 'business', 'licenseCode']);
+    }
+
+    // Activation codes. A phone can only claim an unused code, once, stamped with the server's time.
+    match /licenses/{code} {
+      allow get: if true;
+      allow list, create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        resource.data.usedBy == null
+        && resource.data.blocked != true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
+        && request.resource.data.usedBy is string
+        && request.resource.data.usedAt == request.time
+      );
+    }
+  }
+}

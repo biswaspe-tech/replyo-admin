@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Replyo Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--deep:#0E1222;--blue:#2F5BFF;--soft:#E8EEFF;--bg:#F3F5FB;--ink:#0E1222;--mut:#687089;--line:#E2E6F0;--red:#C2412D;--green:#0F8A5F}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{background:linear-gradient(135deg,var(--deep),var(--blue));color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) max(16px,4vw) 18px;display:flex;align-items:center;gap:12px}
+header b{font-size:22px;flex:1}header small{display:block;color:#B9C5F2;font-weight:400;font-size:12.5px}
+header button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:12px;padding:8px 12px;font:600 13px Inter,sans-serif}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px max(16px,4vw);background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+nav button{flex:none;border:0;background:none;padding:9px 14px;border-radius:12px;font:600 13.5px Inter,sans-serif;color:var(--mut);min-height:40px}
+nav button.on{background:var(--soft);color:var(--blue)}
+main{padding:16px max(16px,4vw) 60px;max-width:860px;margin:auto}
+h2{font-size:19px;margin:6px 2px 12px}
+.card{background:#fff;border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,textarea,select{width:100%;font:16px Inter,sans-serif;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#F6F7FB;color:var(--ink)}
+textarea{min-height:80px}
+.btn{display:inline-block;border:0;border-radius:14px;padding:12px 18px;font:700 14.5px Inter,sans-serif;color:#fff;background:linear-gradient(90deg,var(--deep),var(--blue));margin-top:12px;cursor:pointer}
+.btn.o{background:#fff;color:var(--blue);border:1px solid #C3D0FF}
+.btn.r{background:#fff;color:var(--red);border:1px solid #F2C7BF}
+.btn.sm{padding:7px 12px;font-size:13px;margin-top:6px;border-radius:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.stat b{display:block;font-size:30px;font-weight:800}.stat span{color:var(--mut);font-size:13px}
+.note{color:var(--mut);font-size:13px;margin:4px 2px 10px}
+.item{border-top:1px solid var(--line);padding:10px 0}
+.item:first-child{border-top:0}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:10px;background:var(--soft);color:var(--blue)}
+.chip.g{background:#E2F5EC;color:var(--green)}.chip.r{background:#FBE7E3;color:var(--red)}
+.code{font:700 16px ui-monospace,monospace;letter-spacing:.06em}
+.banner{width:100%;border-radius:12px;display:block;margin:6px 0}
+#login{max-width:420px;margin:60px auto;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--deep);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;display:none;z-index:9}
+.scroll{overflow-x:auto}
+</style></head><body>
+<header><b>Replyo Admin<small id="who">Owner control panel</small></b><button id="out" hidden>Sign out</button></header>
+<div id="login" class="card"><h2>Sign in</h2><p class="note">Only the owner's Google account can open this panel.</p><button class="btn" id="signin">Continue with Google</button><p class="note" id="lerr"></p></div>
+<div id="app" hidden>
+<nav id="tabs"></nav>
+<main id="page"></main>
+</div>
+<div id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+const firebaseConfig = {
+  apiKey: "AIzaSyDP5nZDE3ggudWKwdpE28WYAR1oLb1V9H0",
+  authDomain: "replyo-e1fd3.firebaseapp.com",
+  projectId: "replyo-e1fd3",
+  storageBucket: "replyo-e1fd3.firebasestorage.app",
+  messagingSenderId: "31556519785",
+  appId: "1:31556519785:web:83b549dc98203a252a5ff8"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.firestore();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 2600); };
+const fmt = ms => ms ? new Date(ms).toLocaleString('en-IN', {day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit'}) : '—';
+const ms = v => v && v.toMillis ? v.toMillis() : (typeof v === 'number' ? v : 0);
+const cfgRef = db.collection('config').doc('app');
+let cfg = {};
+
+$('signin').onclick = async () => {
+  const p = new firebase.auth.GoogleAuthProvider();
+  try { await auth.signInWithPopup(p); }
+  catch (e) {
+    if (String(e.code).includes('popup')) return auth.signInWithRedirect(p);
+    $('lerr').textContent = 'Sign-in failed: ' + e.message;
+  }
+};
+$('out').onclick = () => auth.signOut();
+
+const TABS = [['dash','Dashboard'],['settings','Trial & Payment'],['plans','Plans'],['codes','Codes'],['banners','Banners'],['notify','Notifications'],['update','App Update'],['users','Users']];
+let cur = 'dash';
+function nav(){ $('tabs').innerHTML = TABS.map(([k,n]) => `<button data-k="${k}" class="${k===cur?'on':''}">${n}</button>`).join(''); }
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { cur = b.dataset.k; render(); } };
+
+async function loadCfg(){ const d = await cfgRef.get(); cfg = d.exists ? d.data() : {}; }
+async function saveCfg(patch){ await cfgRef.set(patch, {merge:true}); Object.assign(cfg, patch); toast('Saved ✓'); }
+
+auth.onAuthStateChanged(async u => {
+  if (!u) { $('login').hidden = false; $('app').hidden = true; $('out').hidden = true; $('who').textContent = 'Owner control panel'; return; }
+  $('who').textContent = u.email; $('out').hidden = false;
+  try { await loadCfg(); } catch (e) {
+    $('lerr').textContent = 'This Google account is not allowed to open the admin panel.'; await auth.signOut(); return;
+  }
+  $('login').hidden = true; $('app').hidden = false; render();
+});
+
+async function render(){
+  nav();
+  const P = $('page');
+  P.innerHTML = '<p class="note">Loading…</p>';
+  try { P.innerHTML = await VIEWS[cur](); BIND[cur] && BIND[cur](); }
+  catch (e) { P.innerHTML = `<div class="card"><b>Couldn't load.</b><p class="note">${esc(e.message)}</p></div>`; }
+}
+
+// ---------------- views ----------------
+const VIEWS = {
+  async dash(){
+    const devs = (await db.collection('devices').get()).docs.map(d => d.data());
+    const codes = (await db.collection('licenses').get()).docs.map(d => d.data());
+    const now = Date.now(), trial = (cfg.trialDays ?? 7) * 864e5;
+    const inTrial = devs.filter(d => now < (d.firstSeen||0) + trial).length;
+    const active7 = devs.filter(d => now - (d.lastSeen||0) < 7*864e5).length;
+    const paid = codes.filter(c => c.usedBy && !c.blocked && now < ms(c.usedAt) + (c.days||0)*864e5).length;
+    const unused = codes.filter(c => !c.usedBy).length;
+    return `<h2>Dashboard</h2><div class="stats">
+      <div class="card stat"><b>${devs.length}</b><span>Phones installed</span></div>
+      <div class="card stat"><b>${active7}</b><span>Active this week</span></div>
+      <div class="card stat"><b>${inTrial}</b><span>On free trial</span></div>
+      <div class="card stat"><b style="color:var(--green)">${paid}</b><span>Paid plans running</span></div>
+      <div class="card stat"><b>${unused}</b><span>Unused codes</span></div></div>
+      <p class="note">Trial is ${cfg.trialDays ?? 7} days. Change it under Trial & Payment.</p>`;
+  },
+  async settings(){
+    return `<h2>Trial & Payment</h2><div class="card">
+      <label>Free trial length (days)</label><input id="trialDays" type="number" min="0" value="${esc(cfg.trialDays ?? 7)}">
+      <label>Payment link (UPI link, Razorpay/Instamojo payment page, etc.)</label><input id="paymentLink" placeholder="https://… or upi://pay?pa=…" value="${esc(cfg.paymentLink||'')}">
+      <label>Where customers send the payment screenshot</label><input id="contact" placeholder="WhatsApp 98xxxxxxxx" value="${esc(cfg.contact||'')}">
+      <button class="btn" id="save">Save</button>
+      <p class="note">Apps pick up changes within 30 minutes, or right away when opened.</p></div>`;
+  },
+  async plans(){
+    const pl = cfg.plans || [];
+    return `<h2>Plans</h2><div class="card">${pl.length ? pl.map((p,i) => `<div class="item row"><div class="grow"><b>${esc(p.name)}</b><br><span class="note">₹${esc(p.price)} · ${esc(p.days)} days</span></div><button class="btn r sm" data-del="${i}">Remove</button></div>`).join('') : '<p class="note">No plans yet.</p>'}</div>
+      <div class="card"><b>Add a plan</b>
+      <label>Name</label><input id="pn" placeholder="Monthly">
+      <div class="row"><div class="grow"><label>Price (₹)</label><input id="pp" type="number" placeholder="199"></div><div class="grow"><label>Days</label><input id="pd" type="number" placeholder="30"></div></div>
+      <button class="btn" id="add">Add plan</button></div>`;
+  },
+  async codes(){
+    const snap = await db.collection('licenses').orderBy('createdAt','desc').limit(100).get();
+    const now = Date.now();
+    const rows = snap.docs.map(d => { const c = d.data(); const until = ms(c.usedAt) + (c.days||0)*864e5;
+      const st = c.blocked ? '<span class="chip r">Blocked</span>' : !c.usedBy ? '<span class="chip">Not used</span>' : now < until ? '<span class="chip g">Active till '+fmt(until)+'</span>' : '<span class="chip r">Expired</span>';
+      return `<div class="item row"><div class="grow"><span class="code">${esc(d.id)}</span><br><span class="note">${esc(c.plan)} · ${esc(c.days)} days ${c.note ? '· '+esc(c.note) : ''}</span><br>${st}</div>
+        <button class="btn o sm" data-copy="${esc(d.id)}">Copy</button>${c.blocked ? `<button class="btn o sm" data-unblock="${esc(d.id)}">Unblock</button>` : `<button class="btn r sm" data-block="${esc(d.id)}">Block</button>`}</div>`; }).join('');
+    const pl = cfg.plans || [];
+    return `<h2>Activation Codes</h2><div class="card"><b>Make new codes</b>
+      <label>Plan</label><select id="cp">${pl.map((p,i) => `<option value="${i}">${esc(p.name)} (${esc(p.days)} days)</option>`).join('')}<option value="x">Custom days</option></select>
+      <div class="row"><div class="grow"><label>Custom days</label><input id="cd" type="number" placeholder="only for Custom"></div><div class="grow"><label>How many codes</label><input id="cn" type="number" value="1" min="1" max="50"></div></div>
+      <label>Note (customer name or phone, optional)</label><input id="cnote">
+      <button class="btn" id="gen">Make codes</button>
+      <p class="note">Give one code to one customer after they pay. A code works on one phone only.</p></div>
+      <div class="card">${rows || '<p class="note">No codes yet.</p>'}</div>`;
+  },
+  async banners(){
+    const b = cfg.banners || [];
+    return `<h2>Banners</h2><p class="note">Shown on the app's Home page and change every 4 seconds. Best size: 1200 × 500 pixels (wide). Big pictures are shrunk automatically.</p>
+      <div class="card">${b.length ? b.map((x,i) => `<div class="item"><img class="banner" src="${esc(x.image)}" alt="Banner ${i+1}"><div class="row"><span class="note grow">${esc(x.link||'No link')}</span><button class="btn r sm" data-del="${i}">Remove</button></div></div>`).join('') : '<p class="note">No banners yet.</p>'}</div>
+      <div class="card"><b>Add a banner</b><label>Picture</label><input id="bf" type="file" accept="image/*"><label>Link when tapped (optional)</label><input id="bl" placeholder="https://…"><button class="btn" id="badd">Upload banner</button></div>`;
+  },
+  async notify(){
+    const snap = await db.collection('notices').orderBy('createdAt','desc').limit(20).get();
+    return `<h2>Send a notification</h2><div class="card"><p class="note">Arrives on every Replyo phone as a notification named "Replyo", within about 30 minutes (sooner if the app is opened).</p>
+      <label>Title</label><input id="nt" placeholder="New offer!"><label>Message</label><textarea id="nb"></textarea><label>Link when tapped (optional)</label><input id="nl" placeholder="https://…">
+      <button class="btn" id="send">Send to all</button></div>
+      <div class="card"><b>Sent</b>${snap.docs.map(d => { const n = d.data(); return `<div class="item"><b>${esc(n.title)}</b><br><span class="note">${esc(n.body)}<br>${fmt(ms(n.createdAt))}</span></div>`; }).join('') || '<p class="note">Nothing sent yet.</p>'}</div>`;
+  },
+  async update(){
+    return `<h2>App Update</h2><div class="card"><p class="note">When you publish a new APK, enter its version number here. Phones with an older version see "New update available" on Home.</p>
+      <label>Latest version number (versionCode)</label><input id="uv" type="number" value="${esc(cfg.latestVersion||'')}">
+      <label>Download link for the new APK</label><input id="uu" placeholder="https://…" value="${esc(cfg.updateUrl||'')}">
+      <label>What's new (short)</label><textarea id="um">${esc(cfg.updateMessage||'')}</textarea>
+      <button class="btn" id="usave">Save</button></div>`;
+  },
+  async users(){
+    const snap = await db.collection('devices').orderBy('lastSeen','desc').limit(200).get();
+    const now = Date.now(), trial = (cfg.trialDays ?? 7)*864e5;
+    return `<h2>Users</h2><div class="card">${snap.docs.map(d => { const u = d.data(); const t = now < (u.firstSeen||0)+trial;
+      return `<div class="item row"><div class="grow"><b>${esc(u.business || 'Unknown business')}</b> <span class="note">${esc(u.model||'')}</span><br>
+        <span class="note">Installed ${fmt(u.firstSeen)} · last seen ${fmt(u.lastSeen)} · v${esc(u.appVersion||'?')}</span><br>
+        ${u.licenseCode ? '<span class="chip g">Code '+esc(u.licenseCode)+'</span>' : t ? '<span class="chip">On trial</span>' : '<span class="chip r">Trial ended</span>'}</div>
+        <button class="btn o sm" data-gift="${esc(d.id)}">Give free days</button></div>`; }).join('') || '<p class="note">No phones yet.</p>'}</div>`;
+  }
+};
+
+// ---------------- actions ----------------
+const num = id => Number($(id).value || 0);
+function makeCode(){ const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = 'RPL-'; for (let i = 0; i < 8; i++) { if (i === 4) s += '-'; s += a[Math.floor(Math.random()*a.length)]; } return s; }
+
+const BIND = {
+  settings(){ $('save').onclick = () => saveCfg({trialDays: num('trialDays'), paymentLink: $('paymentLink').value.trim(), contact: $('contact').value.trim()}); },
+  plans(){
+    $('add').onclick = async () => { const name = $('pn').value.trim(), price = num('pp'), days = num('pd');
+      if (!name || !days) return toast('Enter a name and days');
+      await saveCfg({plans: [...(cfg.plans||[]), {name, price, days}]}); render(); };
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      const pl = [...(cfg.plans||[])]; pl.splice(+b.dataset.del, 1); await saveCfg({plans: pl}); render(); });
+  },
+  codes(){
+    $('gen').onclick = async () => {
+      const sel = $('cp').value, pl = cfg.plans || [];
+      const days = sel === 'x' ? num('cd') : Number(pl[+sel]?.days || 0), plan = sel === 'x' ? 'Custom' : pl[+sel]?.name;
+      if (!days) return toast('Choose a plan or enter days');
+      const n = Math.min(50, Math.max(1, num('cn'))), batch = db.batch(), made = [];
+      for (let i = 0; i < n; i++) { const c = makeCode(); made.push(c);
+        batch.set(db.collection('licenses').doc(c), {plan, days, note: $('cnote').value.trim(), usedBy: null, usedAt: null, blocked: false, createdAt: Date.now()}); }
+      await batch.commit(); toast(n + ' code(s) made'); render();
+    };
+    document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied ' + b.dataset.copy); } catch { toast(b.dataset.copy); } });
+    document.querySelectorAll('[data-block]').forEach(b => b.onclick = async () => { await db.collection('licenses').doc(b.dataset.block).update({blocked: true}); toast('Blocked'); render(); });
+    document.querySelectorAll('[data-unblock]').forEach(b => b.onclick = async () => { await db.collection('licenses').doc(b.dataset.unblock).update({blocked: false}); toast('Unblocked'); render(); });
+  },
+  banners(){
+    $('badd').onclick = async () => {
+      const f = $('bf').files[0]; if (!f) return toast('Choose a picture');
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); });
+      const scale = Math.min(1, 1200 / img.width), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width*scale); cv.height = Math.round(img.height*scale);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      const data = cv.toDataURL('image/jpeg', 0.72);
+      if (data.length > 250000) return toast('Picture too big, try a smaller one');
+      await saveCfg({banners: [...(cfg.banners||[]), {image: data, link: $('bl').value.trim()}]}); render();
+    };
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      const bs = [...(cfg.banners||[])]; bs.splice(+b.dataset.del, 1); await saveCfg({banners: bs}); render(); });
+  },
+  notify(){
+    $('send').onclick = async () => { const title = $('nt').value.trim(), body = $('nb').value.trim();
+      if (!title || !body) return toast('Enter a title and message');
+      await db.collection('notices').add({title, body, link: $('nl').value.trim(), createdAt: Date.now()});
+      toast('Sent ✓'); render(); };
+  },
+  update(){ $('usave').onclick = () => saveCfg({latestVersion: num('uv'), updateUrl: $('uu').value.trim(), updateMessage: $('um').value.trim()}); },
+  users(){
+    document.querySelectorAll('[data-gift]').forEach(b => b.onclick = async () => {
+      const days = Number(prompt('How many free days?', '30') || 0); if (!days) return;
+      const c = makeCode(), dev = b.dataset.gift;
+      await db.collection('licenses').doc(c).set({plan: 'Gift', days, note: 'Given by owner', usedBy: dev,
+        usedAt: firebase.firestore.FieldValue.serverTimestamp(), blocked: false, createdAt: Date.now()});
+      await db.collection('devices').doc(dev).update({licenseCode: c});
+      toast('Gave ' + days + ' days ✓'); render(); });
+  }
+};
+}
+</script>
+</body></html>
