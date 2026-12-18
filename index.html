@@ -33,6 +33,8 @@ textarea{min-height:80px}
 .chip.g{background:#E2F5EC;color:var(--green)}.chip.r{background:#FBE7E3;color:var(--red)}
 .code{font:700 16px ui-monospace,monospace;letter-spacing:.06em}
 .banner{width:100%;border-radius:12px;display:block;margin:6px 0}
+.modal{position:fixed;inset:0;background:rgba(10,16,40,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.modal .box{background:#fff;border-radius:18px;padding:20px;width:100%;max-width:440px;max-height:90vh;overflow:auto}
 .nrow{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .nrow img{width:88px;height:44px;object-fit:cover;border-radius:8px;flex:none}
 .nic{width:44px;height:44px;border-radius:10px;background:#E8EEFF;display:grid;place-items:center;flex:none}
@@ -301,12 +303,15 @@ const VIEWS = {
           <button class="btn sm" data-reward="${esc(d.id)}" data-inv="${inv ? esc(inv.id) : ''}">Give both +${esc(rd)} days</button></div>`; }).join('')
         : '<p class="note">No rewards waiting. When someone activates a plan with a friend\'s code, it shows here.</p>'}</div>`;
     return `<h2>Users</h2>${refCard}<div class="card">${devs.map(u => { const t = now < (u.firstSeen||0)+trial;
-      return `<div class="item row"><div class="grow"><b>${esc(u.business || 'Unknown business')}</b> <span class="note">${esc(u.model||'')}</span><br>
+      return `<div class="item row"><div class="grow"><b>${esc(u.name || u.business || 'Unknown business')}</b> <span class="note">${esc(u.model||'')}</span><br>
+        ${u.name && u.business && u.name !== u.business ? '<span class="note">App name: '+esc(u.business)+'</span><br>' : ''}
+        ${u.email || u.phone ? '<span class="note">'+[u.email, u.phone].filter(Boolean).map(esc).join(' · ')+'</span><br>' : ''}
+        ${u.note ? '<span class="note">📝 '+esc(u.note)+'</span><br>' : ''}
         <span class="note">Installed ${fmt(u.firstSeen)} · last seen ${fmt(u.lastSeen)} · v${esc(u.appVersion||'?')} · code ${refOf(u.id)}</span><br>
         ${u.licenseCode ? '<span class="chip g">Code '+esc(u.licenseCode)+'</span>' : t ? '<span class="chip">On trial</span>' : '<span class="chip r">Trial ended</span>'}
         ${u.extraDays ? ' <span class="chip">+'+esc(u.extraDays)+' free days</span>' : ''}${u.referredBy ? ' <span class="chip">Invited by '+esc(u.referredBy)+'</span>' : ''}
         ${u.blocked ? ' <span class="chip r">⛔ Blocked</span>' : ''}</div>
-        <div style="display:flex;flex-direction:column;gap:6px"><button class="btn sm" data-msg="${esc(u.id)}" data-name="${esc(u.business||'this phone')}">📩 Send update</button><button class="btn o sm" data-gift="${esc(u.id)}">Give free days</button>
+        <div style="display:flex;flex-direction:column;gap:6px"><button class="btn sm" data-upd="${esc(u.id)}">✏️ Update</button><button class="btn o sm" data-msg="${esc(u.id)}" data-name="${esc(u.name||u.business||'this phone')}">📩 Message</button><button class="btn o sm" data-gift="${esc(u.id)}">Give free days</button>
         <button class="btn ${u.blocked ? '' : 'r'} sm" data-block="${esc(u.id)}" data-on="${u.blocked ? 1 : 0}">${u.blocked ? 'Unblock' : 'Block'}</button></div></div>`; }).join('') || '<p class="note">No phones yet.</p>'}</div>`;
   }
 };
@@ -437,6 +442,22 @@ const BIND = {
       const on = b.dataset.on === '1';
       if (!on && !confirm('Block this phone? Riya stops replying there within about 30 minutes, and the app shows "Please contact the Admin".')) return;
       await db.collection('devices').doc(b.dataset.block).update({blocked: !on}); toast(on ? 'Unblocked ✓' : 'Blocked'); render(); });
+    document.querySelectorAll('[data-upd]').forEach(b => b.onclick = async () => {
+      const id = b.dataset.upd, u = (await db.collection('devices').doc(id).get()).data() || {};
+      const m = document.createElement('div'); m.className = 'modal';
+      m.innerHTML = `<div class="box"><b>Update user</b><p class="note">Only for your records here. Phone: ${esc(u.model||'')} · ${esc('R-'+id.slice(-6).toUpperCase())}</p>
+        <label>Name</label><input id="un" value="${esc(u.name || u.business || '')}">
+        <label>Email</label><input id="ue" type="email" value="${esc(u.email||'')}">
+        <label>Phone / WhatsApp</label><input id="up" value="${esc(u.phone||'')}">
+        <label>Note</label><textarea id="uo">${esc(u.note||'')}</textarea>
+        <div class="row" style="margin-top:12px"><button class="btn" id="usave">Save</button><button class="btn o" id="ucancel">Cancel</button></div></div>`;
+      document.body.appendChild(m);
+      m.onclick = e => { if (e.target === m) m.remove(); };
+      $('ucancel').onclick = () => m.remove();
+      $('usave').onclick = async () => {
+        await db.collection('devices').doc(id).update({name: $('un').value.trim(), email: $('ue').value.trim(), phone: $('up').value.trim(), note: $('uo').value.trim()});
+        m.remove(); toast('Updated ✓'); render(); };
+    });
     document.querySelectorAll('[data-msg]').forEach(b => b.onclick = async () => {
       const title = prompt('Message to ' + b.dataset.name + ' only.\nTitle:', 'Replyo'); if (!title) return;
       const body = prompt('Message:'); if (!body) return;
