@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Replyo Admin</title>
+<title>Uttorix Admin</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--deep:#0E1222;--blue:#2F5BFF;--soft:#E8EEFF;--bg:#F3F5FB;--ink:#0E1222;--mut:#687089;--line:#E2E6F0;--red:#C2412D;--green:#0F8A5F}
@@ -80,7 +80,7 @@ header{position:relative}
   main{max-width:1000px}
 }
 </style></head><body>
-<header><div class="logo">R</div><b>Replyo Admin<small id="who">Owner control panel</small></b><button id="out" hidden>Sign out</button></header>
+<header><div class="logo">U</div><b>Uttorix Admin<small id="who">Owner control panel</small></b><button id="out" hidden>Sign out</button></header>
 <div id="login" class="card"><h2>Sign in</h2><p class="note">Only the owner's Google account can open this panel.</p><button class="btn" id="signin">Continue with Google</button><p class="note" id="lerr"></p></div>
 <div id="app" hidden>
 <nav id="tabs"></nav>
@@ -249,7 +249,7 @@ const VIEWS = {
   },
   async notify(){
     const snap = await db.collection('notices').orderBy('createdAt','desc').limit(20).get();
-    return `<h2>Send a notification</h2><div class="card"><p class="note">Arrives on every Replyo phone as a notification named "Replyo", within about 5 minutes while Riya is on (app 4.5 or newer).</p>
+    return `<h2>Send a notification</h2><div class="card"><p class="note">Arrives on every Uttorix phone as a notification named "Uttorix", within about 5 minutes while Riya is on (app 4.5 or newer).</p>
       <label>Title</label><input id="nt" placeholder="New offer!"><label>Message</label><textarea id="nb"></textarea><label>Banner picture (optional, 1024 × 512 px)</label><input id="ni" type="file" accept="image/*">
       <label>Link when tapped (optional)</label><input id="nl" placeholder="https://…">
       <button class="btn" id="send">Send to all</button></div>
@@ -290,11 +290,11 @@ const VIEWS = {
           <div class="kpi"><span>All-time commission</span><b>₹${tCom.toLocaleString('en-IN')}</b></div>
         </div>
         <p class="note">Own sales ${pct}%${d.level !== 'distributor' ? ' · team sales '+tp+'%' : ''} · ${mine.length} codes given, ${mine.filter(c => c.usedBy).length} activated</p>
-        <p class="note">${d.deviceCode ? '📱 Linked to Replyo phone <span class="code">'+esc(d.deviceCode)+'</span>, the Partner page shows in their app automatically' : '📱 Not linked to a phone yet. Edit and add their Replyo code (R-…) so they can see their numbers in the app.'}</p>
+        <p class="note">${d.deviceCode ? '📱 Linked to Uttorix phone <span class="code">'+esc(d.deviceCode)+'</span>, the Partner page shows in their app automatically' : '📱 Not linked to a phone yet. Edit and add their Uttorix code (R-…) so they can see their numbers in the app.'}</p>
         ${up} <button class="btn o sm" data-dedit="${esc(d.id)}">Edit</button> <button class="btn r sm" data-ddel="${esc(d.id)}">Remove</button></div>`; };
     const groups = order.map(l => { const list = dists.filter(d => (d.level||'distributor') === l); return list.length ? `<h2 style="font-size:16px">${LEVELS[l].icon} ${LEVELS[l].name}s (${list.length})</h2>` + list.map(card).join('') : ''; }).join('');
     const parents = dists.filter(d => d.level === 'super' || d.level === 'master');
-    return `<h2>Partners</h2><p class="note">Three levels: Super Distributor → Master Distributor → Distributor. Add each partner's Replyo code (shown in their app under Your Plan) and a Partner page appears in their app by itself; normal customers never see it. Everyone earns their own % on codes they sell. Masters and Supers also earn their team % on everything sold by the people under them.</p>
+    return `<h2>Partners</h2><p class="note">Three levels: Super Distributor → Master Distributor → Distributor. Add each partner's Uttorix code (shown in their app under Your Plan) and a Partner page appears in their app by itself; normal customers never see it. Everyone earns their own % on codes they sell. Masters and Supers also earn their team % on everything sold by the people under them.</p>
       <div class="card"><b>Default commission for each level</b><p class="note">Filled in automatically when you add or upgrade someone. You can still change any one person's % with Edit.</p>
         ${order.map(l => { const r = (cfg.levelRates||{})[l] || DEFAULT_RATES[l]; return `<div class="row"><div class="grow" style="flex:1.4"><label>${LEVELS[l].icon} ${LEVELS[l].name}</label></div><div class="grow"><label>Own sales %</label><input id="r_${l}_own" type="number" value="${esc(r.own)}"></div>${l !== 'distributor' ? `<div class="grow"><label>Team sales %</label><input id="r_${l}_team" type="number" value="${esc(r.team)}"></div>` : '<div class="grow"></div>'}</div>`; }).join('')}
         <button class="btn sm" id="rsave">Save defaults</button></div>
@@ -305,7 +305,7 @@ const VIEWS = {
         <label>Under (optional)</label><select id="dparent"><option value="">Directly under me</option>${parents.map(d => `<option value="${esc(d.id)}" data-lv="${d.level}">${esc(d.name)} (${LEVELS[d.level].name})</option>`).join('')}</select>
         <label>Name</label><input id="dname" placeholder="Rahul Das">
         <div class="row"><div class="grow"><label>Phone / WhatsApp</label><input id="dphone" placeholder="98xxxxxxxx"></div><div class="grow"><label>Area (optional)</label><input id="darea" placeholder="Krishnanagar"></div></div>
-        <label>Their Replyo code (from their app, R-…)</label><input id="ddev" placeholder="R-AB12CD">
+        <label>Their Uttorix code (from their app, R-…)</label><input id="ddev" placeholder="R-AB12CD">
         <div class="row"><div class="grow"><label>Own sales commission (%)</label><input id="dpct" type="number" placeholder="25"></div><div class="grow" id="dtwrap"><label>Team sales commission (%)</label><input id="dtpct" type="number" placeholder="5"></div></div>
         <button class="btn" id="dsave">Add</button> <button class="btn sm" id="dcancel" style="display:none">Cancel</button></div>`;
   },
@@ -382,7 +382,7 @@ function downloadCsv(name, rows){
 }
 const dstr = t => t ? new Date(t).toLocaleString('en-IN') : '';
 
-// Partners see their own numbers in the Replyo app. Each partner's summary is written to partnerStats/{partner id}.
+// Partners see their own numbers in the Uttorix app. Each partner's summary is written to partnerStats/{partner id}.
 async function publishPartnerStats(){
   try {
     const dists = (await db.collection('distributors').get()).docs.map(d => ({id: d.id, ...d.data()}));
@@ -417,7 +417,7 @@ const BIND = {
     document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { cur = b.dataset.go; render(); scrollTo(0,0); });
     $('xUsers').onclick = async () => {
       const devs = (await db.collection('devices').get()).docs.map(d => ({id: d.id, ...d.data()}));
-      downloadCsv('Replyo users ' + new Date().toISOString().slice(0,10) + '.csv', [['Name','App business name','Email','Phone','Area','Phone model','Installed','Last seen','App version','Code','Extra free days','Invited by','Blocked','Note','Referral code']]
+      downloadCsv('Uttorix users ' + new Date().toISOString().slice(0,10) + '.csv', [['Name','App business name','Email','Phone','Area','Phone model','Installed','Last seen','App version','Code','Extra free days','Invited by','Blocked','Note','Referral code']]
         .concat(devs.map(d => [d.name||'', d.business||'', d.email||'', d.phone||'', d.city||'', d.model||'', dstr(d.firstSeen), dstr(d.lastSeen), d.appVersion||'', d.licenseCode||'', d.extraDays||0, d.referredBy||'', d.blocked ? 'Yes' : '', d.note||'', 'R-' + d.id.slice(-6).toUpperCase()])));
     };
     $('xCodes').onclick = async () => {
@@ -425,12 +425,12 @@ const BIND = {
       const dists = Object.fromEntries((await db.collection('distributors').get()).docs.map(d => [d.id, d.data().name]));
       const devs = Object.fromEntries((await db.collection('devices').get()).docs.map(d => [d.id, d.data()]));
       const price = c => Number(c.price ?? (cfg.plans||[]).find(p => p.name === c.plan)?.price ?? 0);
-      downloadCsv('Replyo codes ' + new Date().toISOString().slice(0,10) + '.csv', [['Code','Plan','Days','Price ₹','Partner','Note','Made on','Used on','Used by','Blocked']]
+      downloadCsv('Uttorix codes ' + new Date().toISOString().slice(0,10) + '.csv', [['Code','Plan','Days','Price ₹','Partner','Note','Made on','Used on','Used by','Blocked']]
         .concat(codes.map(c => [c.id, c.plan||'', c.days||0, price(c), dists[c.distributor]||'', c.note||'', dstr(c.createdAt), dstr(ms(c.usedAt)), c.usedBy ? (devs[c.usedBy]?.name || devs[c.usedBy]?.business || c.usedBy) : '', c.blocked ? 'Yes' : ''])));
     };
     document.querySelectorAll('[data-endmsg]').forEach(b => b.onclick = async () => {
-      const body = prompt('Message to ' + b.dataset.name + ':', 'আপনার Replyo প্ল্যান শিগগিরই শেষ হচ্ছে। রিনিউ করতে এই নম্বরে যোগাযোগ করুন।'); if (!body) return;
-      await db.collection('direct').add({to: b.dataset.endmsg, title: 'Replyo', body: body.trim(), link: '', createdAt: Date.now()});
+      const body = prompt('Message to ' + b.dataset.name + ':', 'আপনার Uttorix প্ল্যান শিগগিরই শেষ হচ্ছে। রিনিউ করতে এই নম্বরে যোগাযোগ করুন।'); if (!body) return;
+      await db.collection('direct').add({to: b.dataset.endmsg, title: 'Uttorix', body: body.trim(), link: '', createdAt: Date.now()});
       toast('Sent ✓'); });
     publishPartnerStats();
   },
@@ -520,12 +520,12 @@ const BIND = {
       const level = $('dlevel').value;
       const data = {name, level, parent: $('dparent').value, phone: $('dphone').value.trim(), area: $('darea').value.trim(),
         commission: num('dpct'), teamCommission: level === 'distributor' ? 0 : num('dtpct')};
-      // Link to their phone: Replyo code R-XXXXXX = last 6 letters of the phone id.
+      // Link to their phone: Uttorix code R-XXXXXX = last 6 letters of the phone id.
       let rc = $('ddev').value.trim().toUpperCase().replace(/\s/g,''); if (rc && !rc.startsWith('R-')) rc = 'R-' + rc;
       let devId = '';
       if (rc) {
         const devs = (await db.collection('devices').get()).docs.filter(x => ('R-' + x.id.slice(-6).toUpperCase()) === rc);
-        if (!devs.length) return toast('No Replyo phone found with code ' + rc);
+        if (!devs.length) return toast('No Uttorix phone found with code ' + rc);
         devId = devs[0].id;
       }
       data.deviceCode = rc; data.device = devId;
@@ -596,7 +596,7 @@ const BIND = {
         m.remove(); toast('Updated ✓'); render(); };
     });
     document.querySelectorAll('[data-msg]').forEach(b => b.onclick = async () => {
-      const title = prompt('Message to ' + b.dataset.name + ' only.\nTitle:', 'Replyo'); if (!title) return;
+      const title = prompt('Message to ' + b.dataset.name + ' only.\nTitle:', 'Uttorix'); if (!title) return;
       const body = prompt('Message:'); if (!body) return;
       await db.collection('direct').add({to: b.dataset.msg, title: title.trim(), body: body.trim(), link: '', createdAt: Date.now()});
       toast('Sent ✓ Arrives within about 5 minutes (app 4.6 or newer)'); });
