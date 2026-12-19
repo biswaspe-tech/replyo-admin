@@ -351,7 +351,7 @@ const mLabel = k => new Date(k + '-01').toLocaleDateString('en-IN', {month:'shor
 function endingCard(devs, codes){
   const byCode = Object.fromEntries(codes.map(c => [c.id, c])), now = Date.now();
   const rows = devs.filter(d => d.licenseCode && byCode[d.licenseCode] && !d.blocked).map(d => {
-      const l = byCode[d.licenseCode]; const end = ms(l.usedAt) + (Number(l.days)||0)*864e5 + (Number(d.extraDays)||0)*864e5;
+      const l = byCode[d.licenseCode]; const end = new Date(ms(l.usedAt) + (Number(l.days)||0)*864e5 + (Number(d.extraDays)||0)*864e5).setHours(23,59,59,999);
       return {d, l, end}; })
     .filter(x => ms(x.l.usedAt) && x.end > now - 3*864e5 && x.end < now + 7*864e5).sort((a,b) => a.end - b.end);
   const left = e => { const days = Math.ceil((e - now)/864e5); return days < 0 ? `<span class="chip r">Ended ${-days}d ago</span>` : days === 0 ? '<span class="chip r">Ends today</span>' : `<span class="chip">${days} day${days === 1 ? '' : 's'} left</span>`; };
